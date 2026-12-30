@@ -18,6 +18,9 @@ val TextMain = Color(0xFFE9EFF5)
 val TextDim = Color(0xFF93A3B4)
 val DangerRed = Color(0xFFFF6B6B)
 val WarningYellow = Color(0xFFFFC857)
+val WarningBg = Color(0xFF2A2213)
+val DangerBg = Color(0xFF3A1E1E)
+val DangerText = Color(0xFFFFC9C9)
 
 private val AgentColors = darkColorScheme(
     primary = PrimaryGreen,

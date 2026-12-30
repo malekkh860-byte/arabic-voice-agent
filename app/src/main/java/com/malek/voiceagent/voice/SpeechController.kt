@@ -33,6 +33,7 @@ class SpeechController(context: Context) {
     private var retried = false
     private var simpleIntent = false
     private var sessionId = 0
+    private var retryRunnable: Runnable? = null
 
     val isListening = MutableStateFlow(false)
     val partialText = MutableStateFlow("")
@@ -197,7 +198,8 @@ class SpeechController(context: Context) {
         // listener first, and stop any reply that is still being spoken.
         WakeWordService.pauseForApp()
         stopSpeaking()
-        mainHandler.removeCallbacksAndMessages(null)
+        retryRunnable?.let { mainHandler.removeCallbacks(it) }
+        retryRunnable = null
         stopRequested = false
         retried = false
         simpleIntent = false
@@ -260,7 +262,9 @@ class SpeechController(context: Context) {
     private fun retryAfter(delayMs: Long) {
         retried = true
         releaseRecognizer()
-        mainHandler.postDelayed({ if (!stopRequested) startSession() }, delayMs)
+        val r = Runnable { if (!stopRequested) startSession() }
+        retryRunnable = r
+        mainHandler.postDelayed(r, delayMs)
     }
 
     private fun releaseRecognizer() {
@@ -282,7 +286,8 @@ class SpeechController(context: Context) {
     /** Stops listening without showing an error message. */
     fun stopListening() {
         stopRequested = true
-        mainHandler.removeCallbacksAndMessages(null)
+        retryRunnable?.let { mainHandler.removeCallbacks(it) }
+        retryRunnable = null
         if (isListening.value) cancelledByUser = true
         releaseRecognizer()
         isListening.value = false
