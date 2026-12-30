@@ -74,7 +74,9 @@ import com.malek.voiceagent.core.PendingApproval
 import com.malek.voiceagent.ui.theme.Border
 import com.malek.voiceagent.ui.theme.BubbleAgent
 import com.malek.voiceagent.ui.theme.BubbleUser
+import com.malek.voiceagent.ui.theme.DangerBg
 import com.malek.voiceagent.ui.theme.DangerRed
+import com.malek.voiceagent.ui.theme.DangerText
 import com.malek.voiceagent.ui.theme.GreenContainer
 import com.malek.voiceagent.ui.theme.PrimaryDark
 import com.malek.voiceagent.ui.theme.PrimaryGreen
@@ -82,6 +84,7 @@ import com.malek.voiceagent.ui.theme.SurfaceBg
 import com.malek.voiceagent.ui.theme.SurfaceHigh
 import com.malek.voiceagent.ui.theme.TextDim
 import com.malek.voiceagent.ui.theme.TextMain
+import com.malek.voiceagent.ui.theme.WarningBg
 import com.malek.voiceagent.ui.theme.WarningYellow
 import com.malek.voiceagent.util.ImageUtils
 import com.malek.voiceagent.voice.SpeechController
@@ -239,7 +242,7 @@ fun ChatScreen(
                     "خدمة إمكانية الوصول غير مفعّلة. اضغط هنا لفتح دليل الصلاحيات.",
                     "Accessibility service is off. Tap here to open the permissions guide."
                 ),
-                background = Color(0xFF2A2213),
+                background = WarningBg,
                 textColor = WarningYellow,
                 onClick = onOpenGuide
             )
@@ -257,8 +260,8 @@ fun ChatScreen(
         if (speechError != null) {
             Banner(
                 text = speechError.orEmpty(),
-                background = Color(0xFF3A1E1E),
-                textColor = Color(0xFFFFC9C9)
+                background = DangerBg,
+                textColor = DangerText
             )
         }
 
@@ -590,7 +593,7 @@ private fun MessageBubble(msg: ChatMessage) {
         bottomEnd = if (isUser) 18.dp else 4.dp
     )
     val background = when {
-        msg.isError -> Color(0xFF3A1E1E)
+        msg.isError -> DangerBg
         isUser -> BubbleUser
         else -> BubbleAgent
     }
@@ -613,7 +616,7 @@ private fun MessageBubble(msg: ChatMessage) {
         ) {
             Text(
                 text = msg.text,
-                color = if (msg.isError) Color(0xFFFFC9C9) else TextMain,
+                color = if (msg.isError) DangerText else TextMain,
                 style = MaterialTheme.typography.bodyLarge,
                 lineHeight = 24.sp
             )
@@ -637,7 +640,7 @@ private fun ApprovalCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF2A2213))
+            .background(WarningBg)
             .border(1.5.dp, WarningYellow, RoundedCornerShape(18.dp))
             .padding(14.dp)
     ) {
