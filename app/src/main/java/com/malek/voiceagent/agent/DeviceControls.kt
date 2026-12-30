@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.service.AgentAccessibilityService
 
 /**
@@ -20,17 +21,18 @@ object DeviceControls {
 
     fun openApp(context: Context, packageName: String): ActionResult {
         val pkg = packageName.trim()
-        if (pkg.isBlank()) return ActionResult(false, "لم يتم تحديد اسم الحزمة.")
+        if (pkg.isBlank()) return ActionResult(false, Loc.t("لم يتم تحديد اسم الحزمة.", "No package name was given."))
         val pm = context.packageManager
         val intent = pm.getLaunchIntentForPackage(pkg)
             ?: pm.getLeanbackLaunchIntentForPackage(pkg)
-            ?: return ActionResult(false, "التطبيق $pkg غير مثبت على هذا الجهاز أو لا يملك شاشة رئيسية.")
+            ?: return ActionResult(false, Loc.t("التطبيق $pkg غير مثبت على هذا الجهاز أو لا يملك شاشة رئيسية.", "The app $pkg is not installed on this device or has no main screen."))
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return try {
             context.startActivity(intent)
-            ActionResult(true, "تم فتح التطبيق $pkg.")
+            ActionResult(true, Loc.t("تم فتح التطبيق $pkg.", "Opened the app $pkg."))
         } catch (e: Exception) {
-            ActionResult(false, "تعذر فتح التطبيق $pkg: ${e.message ?: "خطأ غير معروف"}")
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            ActionResult(false, Loc.t("تعذر فتح التطبيق $pkg: $why", "Could not open the app $pkg: $why"))
         }
     }
 
@@ -39,24 +41,31 @@ object DeviceControls {
         "flashlight" -> toggleTorch(context)
         "wifi" -> openWithFallback(
             context, Intent(Settings.Panel.ACTION_WIFI), Settings.ACTION_WIFI_SETTINGS,
-            "لوحة الواي فاي", "اضغط على المفتاح لتفعيل الواي فاي أو إيقافه."
+            Loc.t("لوحة الواي فاي", "Wi-Fi panel"),
+            Loc.t("اضغط على المفتاح لتفعيل الواي فاي أو إيقافه.", "Tap the switch to turn Wi-Fi on or off.")
         )
         "bluetooth" -> openSettings(
             context, Settings.ACTION_BLUETOOTH_SETTINGS,
-            "إعدادات البلوتوث", "اضغط على المفتاح لتفعيل البلوتوث أو إيقافه."
+            Loc.t("إعدادات البلوتوث", "Bluetooth settings"),
+            Loc.t("اضغط على المفتاح لتفعيل البلوتوث أو إيقافه.", "Tap the switch to turn Bluetooth on or off.")
         )
         "airplane" -> openSettings(
             context, Settings.ACTION_AIRPLANE_MODE_SETTINGS,
-            "إعدادات وضع الطيران", "بدّل وضع الطيران من هنا."
+            Loc.t("إعدادات وضع الطيران", "Airplane mode settings"),
+            Loc.t("بدّل وضع الطيران من هنا.", "Switch airplane mode from here.")
         )
         "location" -> openSettings(
             context, Settings.ACTION_LOCATION_SOURCE_SETTINGS,
-            "إعدادات الموقع", "بدّل الموقع من هنا."
+            Loc.t("إعدادات الموقع", "Location settings"),
+            Loc.t("بدّل الموقع من هنا.", "Switch location from here.")
         )
         "dnd" -> toggleDnd(context)
         else -> ActionResult(
             false,
-            "إعداد غير معروف: $name. المدعوم: wifi, bluetooth, flashlight, airplane, location, dnd."
+            Loc.t(
+                "إعداد غير معروف: $name. المدعوم: wifi, bluetooth, flashlight, airplane, location, dnd.",
+                "Unknown setting: $name. Supported: wifi, bluetooth, flashlight, airplane, location, dnd."
+            )
         )
     }
 
@@ -69,9 +78,9 @@ object DeviceControls {
 
     private fun openSettings(context: Context, action: String, label: String, hint: String): ActionResult {
         return if (safeStart(context, Intent(action))) {
-            ActionResult(true, "تم فتح $label. $hint")
+            ActionResult(true, Loc.t("تم فتح $label. $hint", "Opened $label. $hint"))
         } else {
-            ActionResult(false, "تعذر فتح $label على هذا الجهاز.")
+            ActionResult(false, Loc.t("تعذر فتح $label على هذا الجهاز.", "Could not open $label on this device."))
         }
     }
 
@@ -79,8 +88,8 @@ object DeviceControls {
         context: Context, primary: Intent, fallbackAction: String, label: String, hint: String
     ): ActionResult {
         val ok = safeStart(context, primary) || safeStart(context, Intent(fallbackAction))
-        return if (ok) ActionResult(true, "تم فتح $label. $hint")
-        else ActionResult(false, "تعذر فتح $label على هذا الجهاز.")
+        return if (ok) ActionResult(true, Loc.t("تم فتح $label. $hint", "Opened $label. $hint"))
+        else ActionResult(false, Loc.t("تعذر فتح $label على هذا الجهاز.", "Could not open $label on this device."))
     }
 
     private fun toggleTorch(context: Context): ActionResult {
@@ -88,13 +97,14 @@ object DeviceControls {
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val cameraId = cm.cameraIdList.firstOrNull { id ->
                 cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return ActionResult(false, "لا يوجد كشاف (فلاش) في هذا الجهاز.")
+            } ?: return ActionResult(false, Loc.t("لا يوجد كشاف (فلاش) في هذا الجهاز.", "This device has no flashlight."))
             val next = !torchOn
             cm.setTorchMode(cameraId, next)
             torchOn = next
-            ActionResult(true, if (next) "تم تشغيل الكشاف." else "تم إطفاء الكشاف.")
+            ActionResult(true, if (next) Loc.t("تم تشغيل الكشاف.", "Flashlight is on.") else Loc.t("تم إطفاء الكشاف.", "Flashlight is off."))
         } catch (e: Exception) {
-            ActionResult(false, "تعذر التحكم بالكشاف: ${e.message ?: "خطأ غير معروف"}")
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            ActionResult(false, Loc.t("تعذر التحكم بالكشاف: $why", "Could not control the flashlight: $why"))
         }
     }
 
@@ -104,9 +114,9 @@ object DeviceControls {
             if (!nm.isNotificationPolicyAccessGranted) {
                 val ok = safeStart(context, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                 return if (ok) {
-                    ActionResult(true, "لمنح إذن «الوصول إلى وضع عدم الإزعاج» اضغط على «المساعد الصوتي» ثم فعّل المفتاح، وبعدها أعد الطلب.")
+                    ActionResult(true, Loc.t("لمنح إذن «الوصول إلى وضع عدم الإزعاج» اضغط على «المساعد الصوتي» ثم فعّل المفتاح، وبعدها أعد الطلب.", "To grant “Do Not Disturb access”, tap “Voice Assistant”, turn the switch on, then ask again."))
                 } else {
-                    ActionResult(false, "تعذر فتح إعدادات عدم الإزعاج.")
+                    ActionResult(false, Loc.t("تعذر فتح إعدادات عدم الإزعاج.", "Could not open Do Not Disturb settings."))
                 }
             }
             val currentlyDnd = nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
@@ -118,10 +128,11 @@ object DeviceControls {
             nm.setInterruptionFilter(target)
             ActionResult(
                 true,
-                if (currentlyDnd) "تم إيقاف وضع عدم الإزعاج." else "تم تشغيل وضع عدم الإزعاج (الأولوية)."
+                if (currentlyDnd) Loc.t("تم إيقاف وضع عدم الإزعاج.", "Do Not Disturb is off.") else Loc.t("تم تشغيل وضع عدم الإزعاج (الأولوية).", "Do Not Disturb is on (priority).")
             )
         } catch (e: Exception) {
-            ActionResult(false, "تعذر تغيير وضع عدم الإزعاج: ${e.message ?: "خطأ غير معروف"}")
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            ActionResult(false, Loc.t("تعذر تغيير وضع عدم الإزعاج: $why", "Could not change Do Not Disturb: $why"))
         }
     }
 

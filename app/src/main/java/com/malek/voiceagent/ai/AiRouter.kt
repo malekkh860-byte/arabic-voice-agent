@@ -200,7 +200,7 @@ class AiRouter(
             result.startsWith("متصل") || result.startsWith("Connected")
 
         private fun isAuthMessage(message: String): Boolean =
-            message.contains("مفتاح API") || message.contains("أخ key", ignoreCase = true)
+            message.contains("مفتاح API") || message.contains("API key", ignoreCase = true)
 
         fun mask(key: String): String = when {
             key.length <= 8 -> "••••"
