@@ -6,9 +6,13 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class ProviderKind(val label: String) {
-    GEMINI("Google Gemini"),
-    OPENAI("OpenAI متوافق")
+enum class ProviderKind {
+    GEMINI, OPENAI;
+
+    fun label(): String = when (this) {
+        GEMINI -> "Google Gemini"
+        OPENAI -> Loc.t("OpenAI متوافق", "OpenAI compatible")
+    }
 }
 
 /** One API key. [exhaustedUntil] is the time (ms) when the key becomes usable again. */
@@ -38,8 +42,8 @@ data class ProviderConfig(
     }
 
     fun displayName(): String = when (kind) {
-        ProviderKind.GEMINI -> "Gemini (${model.ifBlank { "بدون موديل" }})"
-        ProviderKind.OPENAI -> "OpenAI (${model.ifBlank { "بدون موديل" }})"
+        ProviderKind.GEMINI -> "Gemini (${model.ifBlank { Loc.t("بدون موديل", "no model") }})"
+        ProviderKind.OPENAI -> "OpenAI (${model.ifBlank { Loc.t("بدون موديل", "no model") }})"
     }
 }
 
@@ -53,7 +57,9 @@ data class AppSettings(
     val secondaryEnabled: Boolean = false,
     val speakReplies: Boolean = true,
     val ttsMuted: Boolean = false,
-    val wakeWordEnabled: Boolean = false
+    val wakeWordEnabled: Boolean = false,
+    /** "ar" (default) or "en". */
+    val language: String = "ar"
 )
 
 /**
@@ -87,8 +93,9 @@ class SettingsStore(context: Context) {
             secondaryEnabled = prefs.getBoolean(K_SECONDARY_ENABLED, false),
             speakReplies = prefs.getBoolean(K_SPEAK_REPLIES, true),
             ttsMuted = prefs.getBoolean(K_TTS_MUTED, false),
-            wakeWordEnabled = prefs.getBoolean(K_WAKE_WORD, false)
-        )
+            wakeWordEnabled = prefs.getBoolean(K_WAKE_WORD, false),
+            language = prefs.getString(K_LANGUAGE, "ar").orEmpty().let { if (it == "en") "en" else "ar" }
+        ).also { Loc.lang = it.language }
     }
 
     private fun loadKeys(keysPref: String, legacyKeyPref: String): List<ApiKeyEntry> {
@@ -132,6 +139,7 @@ class SettingsStore(context: Context) {
     fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value)
         _settings.value = next
+        Loc.lang = next.language
         prefs.edit()
             .putString(K_PRIMARY_KIND, next.primary.kind.name)
             .putString(K_PRIMARY_KEYS, SecurePrefs.encrypt(encodeKeys(next.primary.keys)))
@@ -145,6 +153,7 @@ class SettingsStore(context: Context) {
             .putBoolean(K_SPEAK_REPLIES, next.speakReplies)
             .putBoolean(K_TTS_MUTED, next.ttsMuted)
             .putBoolean(K_WAKE_WORD, next.wakeWordEnabled)
+            .putString(K_LANGUAGE, next.language)
             .remove(K_PRIMARY_KEY_LEGACY)
             .remove(K_SECONDARY_KEY_LEGACY)
             .apply()
@@ -187,5 +196,6 @@ class SettingsStore(context: Context) {
         private const val K_SPEAK_REPLIES = "speak_replies"
         private const val K_TTS_MUTED = "tts_muted"
         private const val K_WAKE_WORD = "wake_word_enabled"
+        private const val K_LANGUAGE = "app_language"
     }
 }

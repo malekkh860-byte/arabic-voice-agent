@@ -1,5 +1,6 @@
 package com.malek.voiceagent.agent
 
+import com.malek.voiceagent.core.Loc
 import org.json.JSONObject
 
 /** One phone action requested by the AI model. */
@@ -12,13 +13,16 @@ data class Action(
     val name: String? = null
 ) {
     fun describe(): String = when (type) {
-        "tap" -> "النقر على العنصر #${elementId ?: "?"}"
-        "type_text" -> "كتابة \"${text.orEmpty().take(40)}\" في العنصر #${elementId ?: "?"}"
-        "scroll" -> "التمرير ${directionArabic(direction)}"
-        "open_app" -> "فتح التطبيق ${packageName ?: "?"}"
-        "press_back" -> "الضغط على زر الرجوع"
-        "press_home" -> "الذهاب إلى الشاشة الرئيسية"
-        "toggle_setting" -> "تبديل الإعداد: ${settingArabic(name)}"
+        "tap" -> Loc.t("النقر على العنصر #${elementId ?: "?"}", "Tap element #${elementId ?: "?"}")
+        "type_text" -> Loc.t(
+            "كتابة \"${text.orEmpty().take(40)}\" في العنصر #${elementId ?: "?"}",
+            "Type \"${text.orEmpty().take(40)}\" in element #${elementId ?: "?"}"
+        )
+        "scroll" -> Loc.t("التمرير ${directionArabic(direction)}", "Scroll ${directionEnglish(direction)}")
+        "open_app" -> Loc.t("فتح التطبيق ${packageName ?: "?"}", "Open app ${packageName ?: "?"}")
+        "press_back" -> Loc.t("الضغط على زر الرجوع", "Press back")
+        "press_home" -> Loc.t("الذهاب إلى الشاشة الرئيسية", "Go to the home screen")
+        "toggle_setting" -> Loc.t("تبديل الإعداد: ${settingArabic(name)}", "Toggle setting: ${settingEnglish(name)}")
         else -> type
     }
 
@@ -28,6 +32,18 @@ data class Action(
         "left" -> "لليسار"
         "right" -> "لليمين"
         else -> d.orEmpty()
+    }
+
+    private fun directionEnglish(d: String?): String = d?.lowercase().orEmpty()
+
+    private fun settingEnglish(n: String?): String = when (AgentProtocol.normalizeSettingName(n)) {
+        "wifi" -> "Wi-Fi"
+        "bluetooth" -> "Bluetooth"
+        "flashlight" -> "Flashlight"
+        "airplane" -> "Airplane mode"
+        "location" -> "Location"
+        "dnd" -> "Do Not Disturb"
+        else -> n.orEmpty()
     }
 
     private fun settingArabic(n: String?): String = when (AgentProtocol.normalizeSettingName(n)) {

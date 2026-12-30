@@ -2,6 +2,7 @@ package com.malek.voiceagent.agent
 
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
+import com.malek.voiceagent.core.Loc
 
 /** One element of the current screen, with the number the AI uses to address it. */
 data class UiElement(
@@ -21,7 +22,7 @@ data class UiElement(
         val sb = StringBuilder()
         sb.append(index).append(' ').append(type).append(' ')
         when {
-            password -> sb.append("\"[كلمة مرور]\"")
+            password -> sb.append("\"[").append(Loc.t("كلمة مرور", "password")).append("]\"")
             text.isNotBlank() -> sb.append('"').append(text).append('"')
             type == "input" -> sb.append("\"\"")
         }
@@ -38,7 +39,7 @@ data class UiElement(
         return sb.toString().trim()
     }
 
-    fun labelForLog(): String = (if (password) "كلمة مرور" else text).ifBlank { type }.take(30)
+    fun labelForLog(): String = (if (password) Loc.t("كلمة مرور", "password") else text).ifBlank { type }.take(30)
 }
 
 /** An immutable picture of the screen at one moment. */
