@@ -24,7 +24,13 @@ android {
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
+                // Sign with both v1 (JAR) and v2 schemes: some MIUI/Poco
+                // installers reject v2-only APKs.
+                enableV1Signing = true
+                enableV2Signing = true
             } else {
+                enableV1Signing = true
+                enableV2Signing = true
                 // Fallback to the debug key for local builds without a keystore.
                 initWith(signingConfigs.getByName("debug"))
             }
