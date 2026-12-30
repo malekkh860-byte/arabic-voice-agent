@@ -1,5 +1,10 @@
 package com.malek.voiceagent.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -52,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.malek.voiceagent.ai.AiRouter
 import com.malek.voiceagent.ai.ModelCatalog
@@ -74,11 +81,21 @@ import com.malek.voiceagent.ui.theme.SurfaceHigh
 import com.malek.voiceagent.ui.theme.TextDim
 import com.malek.voiceagent.ui.theme.TextMain
 import com.malek.voiceagent.ui.theme.WarningYellow
+import com.malek.voiceagent.voice.WakeWordService
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && settingsStore.settings.value.wakeWordEnabled) WakeWordService.start(context)
+    }
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("الإعدادات", "المزوّدون والمفاتيح والنماذج والصوت")
@@ -137,6 +154,33 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                     onChange = { value ->
                         settingsStore.update { it.copy(ttsMuted = value) }
                         if (value) AppGraph.speech.stopSpeaking()
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = Border)
+                Spacer(Modifier.height(8.dp))
+                ToggleRow(
+                    title = "كلمة التنبيه «hey Malek»",
+                    subtitle = "يستمع في الخلفية عندما يكون التطبيق مغلقاً. قل «hey Malek» ثم أمرك مباشرة. يظهر إشعار دائم، ولا يعمل على شاشة القفل.",
+                    checked = settings.wakeWordEnabled,
+                    onChange = { on ->
+                        settingsStore.update { it.copy(wakeWordEnabled = on) }
+                        if (!on) {
+                            WakeWordService.stop(context)
+                        } else {
+                            val micOk = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (micOk) WakeWordService.start(context)
+                            else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
                     }
                 )
             }
