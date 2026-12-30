@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,17 @@ fun MainScreen() {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val connected by AgentAccessibilityService.connected.collectAsStateWithLifecycle()
     var showCamera by rememberSaveable { mutableStateOf(false) }
+    val assistRequestAt by AppGraph.assistRequestAt.collectAsStateWithLifecycle()
+    var chatAssistAt by remember { mutableStateOf(0L) }
+
+    LaunchedEffect(assistRequestAt) {
+        if (assistRequestAt > 0L) {
+            showCamera = false
+            tab = 0
+            chatAssistAt = assistRequestAt
+            AppGraph.clearAssistRequest()
+        }
+    }
 
     if (showCamera) {
         LiveCameraScreen(engine = engine, onClose = { showCamera = false })
@@ -119,6 +131,7 @@ fun MainScreen() {
                     speech = speech,
                     serviceConnected = connected,
                     settings = settings,
+                    assistAt = chatAssistAt,
                     onOpenGuide = { tab = 2 },
                     onOpenCamera = { showCamera = true },
                     onToggleMute = {

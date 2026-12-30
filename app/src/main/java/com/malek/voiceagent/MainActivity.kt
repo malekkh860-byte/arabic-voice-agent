@@ -1,5 +1,6 @@
 package com.malek.voiceagent
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppGraph.init(applicationContext)
         AppGraph.speech.initTts()
+        if (savedInstanceState == null) handleAssistIntent(intent)
         // Restart the wake word listener if the user enabled it earlier.
         if (AppGraph.settingsStore.settings.value.wakeWordEnabled) {
             WakeWordService.start(this)
@@ -42,6 +44,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAssistIntent(intent)
+    }
+
+    /** Opened as the default digital assistant: jump to chat and start listening. */
+    private fun handleAssistIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_ASSIST) {
+            AppGraph.requestAssistListen()
         }
     }
 

@@ -11,8 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
 /**
- * Voice input with the built-in Android SpeechRecognizer (Arabic) and voice
- * output with the built-in Android TextToSpeech (Arabic). No cloud SDKs.
+ * Voice input with the built-in Android SpeechRecognizer (Arabic + English)
+ * and voice output with the built-in Android TextToSpeech (Arabic + English).
+ * Replies are spoken in the language of the text. No cloud SDKs.
  */
 class SpeechController(context: Context) {
     private val appContext = context.applicationContext
@@ -20,7 +21,8 @@ class SpeechController(context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var ttsArabicSupported: Boolean? = null
+    private var ttsArabicSupported = false
+    private var ttsEnglishSupported = false
     private var pendingSpeech: String? = null
     private var cancelledByUser = false
 
@@ -41,14 +43,9 @@ class SpeechController(context: Context) {
         engineRef = TextToSpeech(appContext) { status ->
             val engine = engineRef
             if (status == TextToSpeech.SUCCESS && engine != null) {
-                val result = try {
-                    engine.setLanguage(ARABIC_PRIMARY)
-                } catch (e: Exception) {
-                    TextToSpeech.LANG_NOT_SUPPORTED
-                }
-                val supported = result != TextToSpeech.LANG_MISSING_DATA &&
-                    result != TextToSpeech.LANG_NOT_SUPPORTED
-                ttsArabicSupported = supported
+                ttsArabicSupported = isLanguageOk(engine, ARABIC_PRIMARY)
+                ttsEnglishSupported = isLanguageOk(engine, ENGLISH)
+                val supported = ttsArabicSupported || ttsEnglishSupported
                 ttsAvailable.value = supported
                 ttsReady = true
                 val pending = pendingSpeech
@@ -67,14 +64,31 @@ class SpeechController(context: Context) {
             pendingSpeech = text.take(400)
             return
         }
-        if (ttsArabicSupported == false) return
+        if (!ttsArabicSupported && !ttsEnglishSupported) return
         speakNow(text)
+    }
+
+    private fun isLanguageOk(engine: TextToSpeech, locale: Locale): Boolean = try {
+        val result = engine.isLanguageAvailable(locale)
+        result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun localeFor(text: String): Locale {
+        val hasArabic = ARABIC_LETTERS.containsMatchIn(text)
+        return when {
+            hasArabic && ttsArabicSupported -> ARABIC_PRIMARY
+            !hasArabic && ttsEnglishSupported -> ENGLISH
+            ttsArabicSupported -> ARABIC_PRIMARY
+            else -> ENGLISH
+        }
     }
 
     private fun speakNow(text: String) {
         val engine = tts ?: return
         try {
-            engine.language = ARABIC_PRIMARY
+            engine.language = localeFor(text)
             engine.setSpeechRate(0.95f)
             engine.setPitch(1.0f)
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "agent-${System.nanoTime()}")
@@ -159,6 +173,18 @@ class SpeechController(context: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
+            // Ask the recognizer to switch between Arabic and English in one
+            // session. Recognizers that do not support it simply ignore these.
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, true)
+            putStringArrayListExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                arrayListOf("ar-SA", "en-US")
+            )
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+            putStringArrayListExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,
+                arrayListOf("ar-SA", "en-US")
+            )
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -195,12 +221,14 @@ class SpeechController(context: Context) {
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "المستمع مشغول، انتظر لحظة ثم أعد المحاولة."
         SpeechRecognizer.ERROR_SERVER -> "خطأ في خدمة التعرّف على الكلام. أعد المحاولة."
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم أسمع أي كلام. اضغط على الميكروفون وتحدّث."
-        12 -> "اللغة العربية غير مدعومة في خدمة التعرّف على الكلام على هذا الجهاز."
+        12 -> "لغة التعرّف على الكلام (العربية أو الإنجليزية) غير مدعومة على هذا الجهاز."
         13 -> "خدمة التعرّف على الكلام غير متاحة. ثبّت تطبيق Google من متجر Play."
         else -> "تعذر التعرّف على الكلام (رمز $error)."
     }
 
     companion object {
         private val ARABIC_PRIMARY: Locale = Locale("ar", "SA")
+        private val ENGLISH: Locale = Locale.US
+        private val ARABIC_LETTERS = Regex("[\\u0600-\\u06FF]")
     }
 }
