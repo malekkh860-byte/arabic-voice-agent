@@ -3,6 +3,8 @@ package com.malek.voiceagent.voice
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -17,6 +19,7 @@ import java.util.Locale
  */
 class SpeechController(context: Context) {
     private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -25,6 +28,10 @@ class SpeechController(context: Context) {
     private var ttsEnglishSupported = false
     private var pendingSpeech: String? = null
     private var cancelledByUser = false
+    private var stopRequested = false
+    private var retried = false
+    private var simpleIntent = false
+    private var sessionId = 0
 
     val isListening = MutableStateFlow(false)
     val partialText = MutableStateFlow("")
@@ -107,9 +114,15 @@ class SpeechController(context: Context) {
 
     // ----------------------------------------------------------- Recognition
 
-    private val recognitionListener = object : RecognitionListener {
+    /**
+     * One listener per session. [id] makes callbacks from an old, cancelled
+     * recognizer harmless after a new session has started.
+     */
+    private fun newListener(id: Int) = object : RecognitionListener {
+        private fun stale() = id != sessionId
+
         override fun onReadyForSpeech(params: Bundle?) {
-            speechError.value = null
+            if (!stale()) speechError.value = null
         }
 
         override fun onBeginningOfSpeech() = Unit
@@ -120,17 +133,40 @@ class SpeechController(context: Context) {
 
         override fun onEndOfSpeech() = Unit
 
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
         override fun onError(error: Int) {
+            if (stale()) return
             isListening.value = false
             partialText.value = ""
             if (cancelledByUser) {
                 cancelledByUser = false
                 return
             }
+            val languageIssue = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+            if (languageIssue && !simpleIntent) {
+                // Some recognizers (Android 12 / MIUI) reject the bilingual extras.
+                simpleIntent = true
+                retryAfter(400L)
+                return
+            }
+            if (!retried && (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_AUDIO ||
+                    error == SpeechRecognizer.ERROR_SERVER)
+            ) {
+                // Usually another listener held the microphone (for example the
+                // wake word service which just released it). Try once more with
+                // a fresh recognizer instead of showing an error.
+                retryAfter(700L)
+                return
+            }
             speechError.value = errorMessage(error)
         }
 
         override fun onResults(results: Bundle?) {
+            if (stale()) return
             isListening.value = false
             partialText.value = ""
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -144,12 +180,11 @@ class SpeechController(context: Context) {
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
+            if (stale()) return
             val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull().orEmpty()
             if (text.isNotBlank()) partialText.value = text
         }
-
-        override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
 
     fun startListening() {
@@ -157,54 +192,92 @@ class SpeechController(context: Context) {
             speechError.value = "خدمة التعرّف على الكلام غير متاحة على هذا الجهاز. ثبّت تطبيق Google من متجر Play."
             return
         }
+        // Only one recognizer may use the microphone: pause the wake word
+        // listener first, and stop any reply that is still being spoken.
+        WakeWordService.pauseForApp()
+        stopSpeaking()
+        mainHandler.removeCallbacksAndMessages(null)
+        stopRequested = false
+        retried = false
+        simpleIntent = false
+        startSession()
+    }
+
+    private fun startSession() {
         speechError.value = null
         partialText.value = ""
         cancelledByUser = false
+        releaseRecognizer()
+        val id = ++sessionId
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
+            if (!simpleIntent) {
+                // Ask the recognizer to switch between Arabic and English in one
+                // session. Recognizers that do not support it ignore or reject
+                // these extras; the rejection path retries without them.
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, true)
+                putStringArrayListExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
+                    arrayListOf("ar-SA", "en-US")
+                )
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                putStringArrayListExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,
+                    arrayListOf("ar-SA", "en-US")
+                )
+            }
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        }
         val sr = try {
-            recognizer ?: SpeechRecognizer.createSpeechRecognizer(appContext).also {
-                it.setRecognitionListener(recognitionListener)
+            SpeechRecognizer.createSpeechRecognizer(appContext).also {
+                it.setRecognitionListener(newListener(id))
                 recognizer = it
             }
         } catch (e: Exception) {
             speechError.value = "تعذر تشغيل الميكروفون: ${e.message ?: "خطأ غير معروف"}"
             return
         }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
-            // Ask the recognizer to switch between Arabic and English in one
-            // session. Recognizers that do not support it simply ignore these.
-            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, true)
-            putStringArrayListExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
-                arrayListOf("ar-SA", "en-US")
-            )
-            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
-            putStringArrayListExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,
-                arrayListOf("ar-SA", "en-US")
-            )
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        }
         try {
             sr.startListening(intent)
             isListening.value = true
         } catch (e: Exception) {
             isListening.value = false
+            releaseRecognizer()
             speechError.value = "تعذر بدء الاستماع: ${e.message ?: "خطأ غير معروف"}"
+        }
+    }
+
+    private fun retryAfter(delayMs: Long) {
+        retried = true
+        releaseRecognizer()
+        mainHandler.postDelayed({ if (!stopRequested) startSession() }, delayMs)
+    }
+
+    private fun releaseRecognizer() {
+        sessionId++
+        val old = recognizer
+        recognizer = null
+        try {
+            old?.cancel()
+        } catch (e: Exception) {
+            // Ignore.
+        }
+        try {
+            old?.destroy()
+        } catch (e: Exception) {
+            // Ignore.
         }
     }
 
     /** Stops listening without showing an error message. */
     fun stopListening() {
+        stopRequested = true
+        mainHandler.removeCallbacksAndMessages(null)
         if (isListening.value) cancelledByUser = true
-        try {
-            recognizer?.cancel()
-        } catch (e: Exception) {
-            // Ignore.
-        }
+        releaseRecognizer()
         isListening.value = false
         partialText.value = ""
     }
@@ -212,7 +285,7 @@ class SpeechController(context: Context) {
     private fun errorMessage(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_AUDIO ->
             "مشكلة في الميكروفون. تحقق من عدم استخدامه من تطبيق آخر."
-        SpeechRecognizer.ERROR_CLIENT -> "توقف الاستماع."
+        SpeechRecognizer.ERROR_CLIENT -> "توقف الاستماع. اضغط على الميكروفون مرة أخرى."
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
             "إذن الميكروفون مطلوب. امنحه من تبويب «الصلاحيات»."
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
@@ -221,8 +294,10 @@ class SpeechController(context: Context) {
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "المستمع مشغول، انتظر لحظة ثم أعد المحاولة."
         SpeechRecognizer.ERROR_SERVER -> "خطأ في خدمة التعرّف على الكلام. أعد المحاولة."
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم أسمع أي كلام. اضغط على الميكروفون وتحدّث."
-        12 -> "لغة التعرّف على الكلام (العربية أو الإنجليزية) غير مدعومة على هذا الجهاز."
-        13 -> "خدمة التعرّف على الكلام غير متاحة. ثبّت تطبيق Google من متجر Play."
+        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
+            "لغة التعرّف على الكلام (العربية أو الإنجليزية) غير مدعومة على هذا الجهاز."
+        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+            "خدمة التعرّف على الكلام غير متاحة. ثبّت تطبيق Google من متجر Play."
         else -> "تعذر التعرّف على الكلام (رمز $error)."
     }
 
