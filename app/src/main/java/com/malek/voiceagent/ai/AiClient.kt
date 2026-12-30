@@ -1,5 +1,6 @@
 package com.malek.voiceagent.ai
 
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.core.ProviderConfig
 import com.malek.voiceagent.core.ProviderKind
 import kotlinx.coroutines.Dispatchers
@@ -67,10 +68,10 @@ object AiClient {
         }
 
     private fun validate(config: ProviderConfig, apiKey: String) {
-        if (apiKey.isBlank()) throw AiException(0, "مفتاح API غير مُدخل.")
-        if (config.model.isBlank()) throw AiException(0, "اسم الموديل غير مُدخل.")
+        if (apiKey.isBlank()) throw AiException(0, Loc.t("مفتاح API غير مُدخل.", "API key is missing."))
+        if (config.model.isBlank()) throw AiException(0, Loc.t("اسم الموديل غير مُدخل.", "Model name is missing."))
         if (config.kind == ProviderKind.OPENAI && config.baseUrl.isBlank()) {
-            throw AiException(0, "عنوان Base URL غير مُدخل.")
+            throw AiException(0, Loc.t("عنوان Base URL غير مُدخل.", "Base URL is missing."))
         }
     }
 
@@ -112,9 +113,9 @@ object AiClient {
         if (res.code !in 200..299) throw httpError(res)
 
         val root = parseJson(res.body)
-            ?: throw AiException(res.code, "استجابة غير صالحة من Gemini (ليست JSON).")
+            ?: throw AiException(res.code, Loc.t("استجابة غير صالحة من Gemini (ليست JSON).", "Invalid response from Gemini (not JSON)."))
         root.optJSONObject("error")?.let {
-            throw AiException(res.code, "خطأ من Gemini: ${it.optString("message").take(200)}")
+            throw AiException(res.code, Loc.t("خطأ من Gemini: ${it.optString("message").take(200)}", "Gemini error: ${it.optString("message").take(200)}"))
         }
 
         val candidates = root.optJSONArray("candidates")
@@ -122,7 +123,8 @@ object AiClient {
             val block = root.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
             throw AiException(
                 res.code,
-                if (block.isNotBlank()) "رفض Gemini الطلب ($block)." else "لم يُرجع Gemini أي رد."
+                if (block.isNotBlank()) Loc.t("رفض Gemini الطلب ($block).", "Gemini refused the request ($block).")
+                else Loc.t("لم يُرجع Gemini أي رد.", "Gemini returned no reply.")
             )
         }
         val candidate = candidates.getJSONObject(0)
@@ -139,9 +141,9 @@ object AiClient {
         if (out.isEmpty()) {
             val finish = candidate.optString("finishReason", "")
             val why = when (finish) {
-                "MAX_TOKENS" -> "انتهى حد طول الرد قبل اكتماله (MAX_TOKENS)."
-                "SAFETY", "PROHIBITED_CONTENT" -> "رفض Gemini هذا الطلب لأسباب تتعلق بالسلامة."
-                else -> "رد Gemini فارغ."
+                "MAX_TOKENS" -> Loc.t("انتهى حد طول الرد قبل اكتماله (MAX_TOKENS).", "The reply hit the length limit before it was complete (MAX_TOKENS).")
+                "SAFETY", "PROHIBITED_CONTENT" -> Loc.t("رفض Gemini هذا الطلب لأسباب تتعلق بالسلامة.", "Gemini refused this request for safety reasons.")
+                else -> Loc.t("رد Gemini فارغ.", "Gemini returned an empty reply.")
             }
             throw AiException(res.code, why)
         }
@@ -202,9 +204,9 @@ object AiClient {
         if (res.code !in 200..299) throw httpError(res)
 
         val root = parseJson(res.body)
-            ?: throw AiException(res.code, "استجابة غير صالحة من المزوّد (ليست JSON).")
+            ?: throw AiException(res.code, Loc.t("استجابة غير صالحة من المزوّد (ليست JSON).", "Invalid response from the provider (not JSON)."))
         root.optJSONObject("error")?.let {
-            throw AiException(res.code, "خطأ من المزوّد: ${it.optString("message").take(200)}")
+            throw AiException(res.code, Loc.t("خطأ من المزوّد: ${it.optString("message").take(200)}", "Provider error: ${it.optString("message").take(200)}"))
         }
         val choices = root.optJSONArray("choices")
         val contentText = choices?.optJSONObject(0)?.optJSONObject("message")
@@ -213,7 +215,10 @@ object AiClient {
             val finish = choices?.optJSONObject(0)?.optString("finish_reason", "").orEmpty()
             throw AiException(
                 res.code,
-                "رد فارغ من المزوّد${if (finish.isNotBlank()) " ($finish)" else ""}"
+                Loc.t(
+                    "رد فارغ من المزوّد${if (finish.isNotBlank()) " ($finish)" else ""}",
+                    "Empty reply from the provider${if (finish.isNotBlank()) " ($finish)" else ""}"
+                )
             )
         }
         return contentText
@@ -257,10 +262,13 @@ object AiClient {
         } catch (e: IOException) {
             throw AiException(
                 0,
-                "تعذر الاتصال بالخادم. تحقق من الإنترنت ومن صحة العنوان (${e.javaClass.simpleName})."
+                Loc.t(
+                    "تعذر الاتصال بالخادم. تحقق من الإنترنت ومن صحة العنوان (${e.javaClass.simpleName}).",
+                    "Could not connect to the server. Check the internet and the address (${e.javaClass.simpleName})."
+                )
             )
         } catch (e: SecurityException) {
-            throw AiException(0, "عنوان الخادم غير آمن أو غير مسموح.")
+            throw AiException(0, Loc.t("عنوان الخادم غير آمن أو غير مسموح.", "The server address is not secure or not allowed."))
         } finally {
             conn?.disconnect()
         }
@@ -281,7 +289,10 @@ object AiClient {
         } catch (e: IOException) {
             throw AiException(
                 0,
-                "تعذر الاتصال بالخادم. تحقق من الإنترنت ومن صحة العنوان (${e.javaClass.simpleName})."
+                Loc.t(
+                    "تعذر الاتصال بالخادم. تحقق من الإنترنت ومن صحة العنوان (${e.javaClass.simpleName}).",
+                    "Could not connect to the server. Check the internet and the address (${e.javaClass.simpleName})."
+                )
             )
         } finally {
             conn?.disconnect()
@@ -317,17 +328,17 @@ object AiClient {
 
         val message = when {
             lower.contains("api key") || lower.contains("api_key") || lower.contains("unauthorized") ->
-                "مفتاح API غير صحيح أو غير مصرّح به (${res.code})."
-            res.code == 429 -> "تم تجاوز الحد المسموح أو انتهت الحصة (429)."
-            res.code == 401 || res.code == 403 -> "مفتاح API غير مقبول أو غير مصرّح به (${res.code})."
-            res.code == 402 -> "رصيد الحساب غير كافٍ (402)."
-            res.code == 404 -> "الموديل أو العنوان غير موجود (404). تحقق من اسم الموديل."
-            res.code == 400 -> "طلب مرفوض (400). تحقق من اسم الموديل وإعداداته."
-            res.code in 500..599 -> "الخادم مشغول أو به خطأ مؤقت (${res.code})."
-            else -> "فشل الطلب (${res.code})."
+                Loc.t("مفتاح API غير صحيح أو غير مصرّح به (${res.code}).", "The API key is wrong or not authorized (${res.code}).")
+            res.code == 429 -> Loc.t("تم تجاوز الحد المسموح أو انتهت الحصة (429).", "Rate limit reached or quota is over (429).")
+            res.code == 401 || res.code == 403 -> Loc.t("مفتاح API غير مقبول أو غير مصرّح به (${res.code}).", "The API key is not accepted or not authorized (${res.code}).")
+            res.code == 402 -> Loc.t("رصيد الحساب غير كافٍ (402).", "The account balance is not enough (402).")
+            res.code == 404 -> Loc.t("الموديل أو العنوان غير موجود (404). تحقق من اسم الموديل.", "The model or address was not found (404). Check the model name.")
+            res.code == 400 -> Loc.t("طلب مرفوض (400). تحقق من اسم الموديل وإعداداته.", "Request rejected (400). Check the model name and its settings.")
+            res.code in 500..599 -> Loc.t("الخادم مشغول أو به خطأ مؤقت (${res.code}).", "The server is busy or has a temporary error (${res.code}).")
+            else -> Loc.t("فشل الطلب (${res.code}).", "The request failed (${res.code}).")
         }
         val suffix = if (detail.isNotBlank()) {
-            " التفاصيل: ${detail.replace(Regex("\\s+"), " ").take(160)}"
+            Loc.t(" التفاصيل: ", " Details: ") + detail.replace(Regex("\\s+"), " ").take(160)
         } else {
             ""
         }

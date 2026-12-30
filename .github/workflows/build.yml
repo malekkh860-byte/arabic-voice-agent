@@ -100,6 +100,12 @@ jobs:
             من الإعدادات ← الصوت شغّل «كلمة التنبيه» ثم قل «hey Malek» أو «هاي مالك» أو «أهلاً مالك». تظهر نافذة الميكروفون ويبدأ الاستماع فوراً.
 
             Settings → Voice → turn on the wake word, then say "hey Malek" or "أهلاً مالك". The mic window opens and listening starts right away.
+
+            ### اللغة / App language
+
+            من الإعدادات ← لغة التطبيق اختر «العربية» أو «English»؛ تتغير الواجهة والرسائل والردود فوراً.
+
+            Settings → App language → choose "العربية" or "English"; the interface, messages and replies switch right away.
           make_latest: true
           files: |
             app/build/outputs/apk/release/app-release.apk
