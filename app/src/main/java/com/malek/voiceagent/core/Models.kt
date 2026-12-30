@@ -25,6 +25,6 @@ data class PendingApproval(
     val actionLabel: String
 )
 
-const val APP_VERSION = "1.3.0"
+const val APP_VERSION = "1.3.1"
 const val ATTRIBUTION = "Made by Malek khallouf"
 const val REPO_URL = "https://github.com/malekkh860-byte/arabic-voice-agent"

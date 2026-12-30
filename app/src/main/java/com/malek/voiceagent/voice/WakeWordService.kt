@@ -28,14 +28,14 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Optional wake word listener ("hey Malek").
+ * Optional wake word listener ("hey Malek" / "هاي مالك" / "أهلاً مالك").
  *
  * It runs as a microphone foreground service while the app is NOT on screen.
- * The service owns its own SpeechRecognizer, listens in a loop, and when the
- * wake phrase is heard it starts the normal voice command flow with the
- * shared [SpeechController] and [com.malek.voiceagent.agent.AgentEngine].
- * Everything runs in the background (no screen jump). Sensitive actions are
- * refused with a spoken message; the user opens the app to approve them.
+ * The service owns its own SpeechRecognizer and alternates between English and
+ * Arabic sessions, because Android 12 has no language switch. When the wake
+ * phrase is heard it opens the assistant in listening mode, so the user sees
+ * the microphone window and then says the command. While the app is on screen
+ * the service releases the microphone, so the two recognizers never collide.
  *
  * Limits: Android does not let a normal app replace Google Assistant, so this
  * does not work on the lock screen and stops if the system kills the service.
@@ -50,8 +50,12 @@ class WakeWordService : Service() {
     private var listening = false
     private var sessionStartedAt = 0L
     private var lastWakeAt = 0L
+    private var sessionId = 0
+    private var useArabic = false
 
-    private val listener = object : RecognitionListener {
+    private fun newListener(id: Int) = object : RecognitionListener {
+        private fun stale() = id != sessionId
+
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
         override fun onRmsChanged(rmsdB: Float) = Unit
@@ -60,10 +64,20 @@ class WakeWordService : Service() {
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onError(error: Int) {
+            if (stale()) return
             listening = false
+            // A busy or broken recognizer is recreated on the next tick.
+            if (error == SpeechRecognizer.ERROR_CLIENT ||
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                error == SpeechRecognizer.ERROR_AUDIO ||
+                error == SpeechRecognizer.ERROR_SERVER
+            ) {
+                releaseMic()
+            }
         }
 
         override fun onResults(results: Bundle?) {
+            if (stale()) return
             listening = false
             val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull().orEmpty()
@@ -71,6 +85,7 @@ class WakeWordService : Service() {
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
+            if (stale()) return
             val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull().orEmpty()
             checkWake(text)
@@ -91,9 +106,9 @@ class WakeWordService : Service() {
                 AppGraph.speech.isListening.value ||
                 AppGraph.engine.busy.value
             if (blocked) {
-                if (listening) cancelSession()
+                if (listening || recognizer != null) releaseMic()
             } else {
-                if (listening && now - sessionStartedAt > SESSION_MAX_MS) cancelSession()
+                if (listening && now - sessionStartedAt > SESSION_MAX_MS) releaseMic()
                 if (!listening) startSession(now)
             }
             handler.postDelayed(this, TICK_MS)
@@ -107,6 +122,7 @@ class WakeWordService : Service() {
             return
         }
         active = true
+        instance = this
         handler.post(tick)
 
         // A sensitive action needs the approval card in the app. When the app is
@@ -126,13 +142,8 @@ class WakeWordService : Service() {
     override fun onDestroy() {
         active = false
         handler.removeCallbacks(tick)
-        cancelSession()
-        try {
-            recognizer?.destroy()
-        } catch (e: Exception) {
-            // Ignore release errors.
-        }
-        recognizer = null
+        releaseMic()
+        if (instance === this) instance = null
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -151,7 +162,7 @@ class WakeWordService : Service() {
                         "كلمة التنبيه",
                         NotificationManager.IMPORTANCE_LOW
                     ).apply {
-                        description = "إشعار دائم أثناء الاستماع لكلمة hey Malek"
+                        description = "إشعار دائم أثناء الاستماع لكلمة hey Malek أو أهلاً مالك"
                         setShowBadge(false)
                     }
                 )
@@ -164,8 +175,8 @@ class WakeWordService : Service() {
             )
             val notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("المساعد الصوتي يستمع لـ «hey Malek»")
-                .setContentText("قل «hey Malek» ثم أمرك. اضغط للعودة إلى التطبيق.")
+                .setContentTitle("المساعد الصوتي يستمع لـ «hey Malek» أو «أهلاً مالك»")
+                .setContentText("قل «hey Malek» أو «أهلاً مالك» ثم أمرك. تظهر نافذة الميكروفون تلقائياً.")
                 .setContentIntent(openApp)
                 .setOngoing(true)
                 .setSilent(true)
@@ -188,18 +199,28 @@ class WakeWordService : Service() {
 
     private fun startSession(now: Long) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        val id = ++sessionId
         val sr = try {
             recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
-                it.setRecognitionListener(listener)
                 recognizer = it
             }
         } catch (e: Exception) {
             return
         }
+        try {
+            sr.setRecognitionListener(newListener(id))
+        } catch (e: Exception) {
+            releaseMic()
+            return
+        }
+        // Alternate between English and Arabic sessions so both "hey Malek"
+        // and "هاي مالك / أهلاً مالك" are recognized on Android 12.
+        useArabic = !useArabic
+        val language = if (useArabic) WAKE_LANGUAGE_AR else WAKE_LANGUAGE_EN
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, WAKE_LANGUAGE)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, WAKE_LANGUAGE)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
@@ -213,10 +234,19 @@ class WakeWordService : Service() {
         }
     }
 
-    private fun cancelSession() {
+    /** Cancels the session and destroys the recognizer to free the microphone. */
+    private fun releaseMic() {
         listening = false
+        sessionId++
+        val old = recognizer
+        recognizer = null
         try {
-            recognizer?.cancel()
+            old?.cancel()
+        } catch (e: Exception) {
+            // Ignore.
+        }
+        try {
+            old?.destroy()
         } catch (e: Exception) {
             // Ignore.
         }
@@ -228,35 +258,77 @@ class WakeWordService : Service() {
         val now = System.currentTimeMillis()
         if (now - lastWakeAt < WAKE_COOLDOWN_MS) return
         lastWakeAt = now
-        cancelSession()
+        releaseMic()
         AppGraph.logStore.add("user", "كلمة التنبيه: hey Malek", true)
-        AppGraph.speech.onResult = { text -> AppGraph.engine.send(text) }
-        AppGraph.speech.startListening()
+        // Show the mic window: bring the assistant to the front in listening mode.
+        try {
+            val open = Intent(this, MainActivity::class.java).apply {
+                action = Intent.ACTION_ASSIST
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            }
+            startActivity(open)
+        } catch (e: Exception) {
+            AppGraph.logStore.add("wake", "تعذر فتح نافذة الميكروفون: ${e.message ?: "خطأ غير معروف"}", false)
+        }
     }
 
     private fun matchesWake(text: String): Boolean {
-        val tokens = text.lowercase()
-            .split(Regex("[^\\p{L}]+"))
-            .filter { it.isNotEmpty() }
+        val clean = text.lowercase()
+            .replace(ARABIC_DIACRITICS, "")
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+            .replace('ى', 'ي')
+        val tokens = clean.split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
         for (i in 0 until tokens.size - 1) {
             if (tokens[i] in WAKE_GREETINGS && tokens[i + 1] in WAKE_NAMES) return true
         }
-        return false
+        // The recognizer may return the whole wake phrase as one word ("heymalek").
+        val joined = tokens.joinToString("")
+        return WAKE_GREETINGS.any { g -> WAKE_NAMES.any { n -> joined == g + n } }
     }
 
     companion object {
         const val CHANNEL_ID = "wake_word"
         private const val NOTIFICATION_ID = 1001
         private const val TICK_MS = 400L
-        private const val SESSION_MAX_MS = 9_000L
+        private const val SESSION_MAX_MS = 7_000L
         private const val WAKE_COOLDOWN_MS = 4_000L
-        private const val WAKE_LANGUAGE = "en-US"
+        private const val WAKE_LANGUAGE_EN = "en-US"
+        private const val WAKE_LANGUAGE_AR = "ar-SA"
 
-        private val WAKE_GREETINGS = setOf("hey", "hi", "hay", "هي", "هاي", "يا", "هلا")
-        private val WAKE_NAMES = setOf(
-            "malek", "malik", "malekh", "malick", "mallik", "mallick",
-            "melik", "mellik", "mallek", "مالك", "ماليك"
+        private val ARABIC_DIACRITICS = Regex("[\\u064B-\\u065F\\u0670\\u0640]")
+
+        /** Greetings after removing hamza and diacritics. */
+        private val WAKE_GREETINGS = setOf(
+            "hey", "hi", "hay", "hello", "هي", "هاي", "هاى", "هيي", "هلا", "هالا",
+            "هلو", "الو", "يا", "حي", "حيا", "حياك", "اهلا", "اهلن", "اهلين"
         )
+
+        /** Names "Malek" and its Arabic spellings, after the same normalization. */
+        private val WAKE_NAMES = setOf(
+            "malek", "malik", "malekh", "malick", "mallik", "mallick", "melik",
+            "mellik", "mallek", "malleck", "malak", "malekk", "malk",
+            "مالك", "ماليك", "ملاك", "ملك"
+        )
+
+        @Volatile
+        private var instance: WakeWordService? = null
+
+        /**
+         * Releases the microphone while the app screen itself is listening.
+         * Runs on the main thread because both share the same process.
+         */
+        fun pauseForApp() {
+            val svc = instance ?: return
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                svc.releaseMic()
+            } else {
+                svc.handler.post { svc.releaseMic() }
+            }
+        }
 
         /** Starts the listener. Does nothing without the microphone permission. */
         fun start(context: Context) {

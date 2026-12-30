@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AppGraph.appVisible = true
+        // Free the microphone from the wake word listener for the in-app mic.
+        WakeWordService.pauseForApp()
     }
 
     override fun onPause() {
