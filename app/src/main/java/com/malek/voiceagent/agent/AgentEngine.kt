@@ -7,6 +7,7 @@ import com.malek.voiceagent.ai.AiRequest
 import com.malek.voiceagent.ai.AiRouter
 import com.malek.voiceagent.ai.ImagePart
 import com.malek.voiceagent.core.ChatMessage
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.core.LogStore
 import com.malek.voiceagent.core.PendingApproval
 import com.malek.voiceagent.core.SettingsStore
@@ -61,7 +62,9 @@ class AgentEngine(
     /** Starts a new agent task from typed or spoken text. [image] is optional (first step only). */
     fun send(text: String, image: ImagePart? = null) {
         if (_busy.value) return
-        val command = text.trim().ifBlank { if (image != null) "حلّل هذه الصورة من فضلك." else return }
+        val command = text.trim().ifBlank {
+            if (image != null) Loc.t("حلّل هذه الصورة من فضلك.", "Please analyze this image.") else return
+        }
         addMessage(
             ChatMessage(
                 id = nextMessageId++,
@@ -75,13 +78,14 @@ class AgentEngine(
             try {
                 runAgent(command, image)
             } catch (e: CancellationException) {
-                say("تم الإيقاف.")
+                say(Loc.t("تم الإيقاف.", "Stopped."))
             } catch (e: AiException) {
-                logStore.add("ai", "فشل الطلب: ${e.message}", false)
-                errorReply(e.message ?: "فشل الاتصال بمحرك الذكاء الاصطناعي.")
+                logStore.add("ai", Loc.t("فشل الطلب: ${e.message}", "Request failed: ${e.message}"), false)
+                errorReply(e.message ?: Loc.t("فشل الاتصال بمحرك الذكاء الاصطناعي.", "Could not connect to the AI engine."))
             } catch (e: Exception) {
-                logStore.add("ai", "خطأ غير متوقع: ${e.message ?: e.javaClass.simpleName}", false)
-                errorReply("حدث خطأ غير متوقع: ${e.message ?: e.javaClass.simpleName}")
+                val detail = e.message ?: e.javaClass.simpleName
+                logStore.add("ai", Loc.t("خطأ غير متوقع: $detail", "Unexpected error: $detail"), false)
+                errorReply(Loc.t("حدث خطأ غير متوقع: $detail", "An unexpected error occurred: $detail"))
             } finally {
                 _busy.value = false
                 _pendingApproval.value = null
@@ -110,9 +114,9 @@ class AgentEngine(
 
     /** Looks at one image (camera frame or attached picture) and answers the question by voice. */
     fun analyzeImage(image: ImagePart, question: String, label: String) {
-        val q = question.trim().ifBlank { DEFAULT_VISION_QUESTION }
+        val q = question.trim().ifBlank { defaultVisionQuestion() }
         launchOneShot("📷 $label: $q") {
-            _status.value = "جارٍ تحليل الصورة..."
+            _status.value = Loc.t("جارٍ تحليل الصورة...", "Analyzing the image…")
             val reply = router.generate(
                 AiRequest(
                     system = VISION_PROMPT,
@@ -133,29 +137,29 @@ class AgentEngine(
         if (_busy.value) return
         val service = AgentAccessibilityService.instance
         if (service == null || !AgentAccessibilityService.connected.value) {
-            errorReply("خدمة إمكانية الوصول غير مفعّلة. افتح تبويب «الصلاحيات» وفعّل الخدمة أولاً.")
+            errorReply(Loc.t("خدمة إمكانية الوصول غير مفعّلة. افتح تبويب «الصلاحيات» وفعّل الخدمة أولاً.", "Accessibility service is off. Open the Permissions tab and turn the service on first."))
             return
         }
-        val q = question.trim().ifBlank { "صف لي ما تراه على الشاشة الآن." }
-        launchOneShot("🖥️ رؤية الشاشة: $q") {
-            _status.value = "جارٍ قراءة الشاشة..."
+        val q = question.trim().ifBlank { Loc.t("صف لي ما تراه على الشاشة الآن.", "Describe what you see on the screen now.") }
+        launchOneShot(Loc.t("🖥️ رؤية الشاشة: $q", "🖥️ Screen vision: $q")) {
+            _status.value = Loc.t("جارٍ قراءة الشاشة...", "Reading the screen…")
             val snapshot = service.capture()
             if (snapshot.blocked) {
-                logStore.add("safety", "رفض قراءة شاشة محمية (${snapshot.blockedReason})", false)
-                throw StopVision("الشاشة الحالية محمية (${snapshot.blockedReason})، لذلك لن أقرأها. أكملها يدوياً من فضلك.")
+                logStore.add("safety", Loc.t("رفض قراءة شاشة محمية (${snapshot.blockedReason})", "Refused to read a protected screen (${snapshot.blockedReason})"), false)
+                throw StopVision(Loc.t("الشاشة الحالية محمية (${snapshot.blockedReason})، لذلك لن أقرأها. أكملها يدوياً من فضلك.", "The current screen is protected (${snapshot.blockedReason}), so I will not read it. Please complete it by hand."))
             }
             if (snapshot.isKeyboard) {
-                throw StopVision("لوحة المفاتيح مفتوحة وتغطي الشاشة. أغلقها ثم أعد المحاولة.")
+                throw StopVision(Loc.t("لوحة المفاتيح مفتوحة وتغطي الشاشة. أغلقها ثم أعد المحاولة.", "The keyboard is open and covers the screen. Close it and try again."))
             }
-            _status.value = "جارٍ التقاط صورة الشاشة..."
+            _status.value = Loc.t("جارٍ التقاط صورة الشاشة...", "Taking a screenshot…")
             val shot = service.captureScreenshotBitmap()
-            _status.value = "جارٍ تحليل الشاشة..."
+            _status.value = Loc.t("جارٍ تحليل الشاشة...", "Analyzing the screen…")
             val reply = if (shot != null) {
                 val part = ImageUtils.toImagePart(shot, maxDim = 960, quality = 65)
                 router.generate(
                     AiRequest(
                         system = SCREEN_VISION_PROMPT,
-                        user = "$q\n\nشجرة عناصر الشاشة (للمساعدة):\n${snapshot.summary}",
+                        user = "$q\n\n" + Loc.t("شجرة عناصر الشاشة (للمساعدة):", "Screen element tree (for help):") + "\n${snapshot.summary}",
                         images = listOf(part),
                         maxTokens = 1500,
                         jsonMode = false
@@ -172,7 +176,7 @@ class AgentEngine(
                 )
             }
             logAiUsage(reply)
-            logStore.add("vision", "رؤية الشاشة: ${q.take(60)}", true)
+            logStore.add("vision", Loc.t("رؤية الشاشة: ${q.take(60)}", "Screen vision: ${q.take(60)}"), true)
             reply.text
         }
     }
@@ -187,15 +191,16 @@ class AgentEngine(
                 val answer = work()
                 say(answer)
             } catch (e: CancellationException) {
-                say("تم الإيقاف.")
+                say(Loc.t("تم الإيقاف.", "Stopped."))
             } catch (e: StopVision) {
                 errorReply(e.message)
             } catch (e: AiException) {
-                logStore.add("vision", "فشل: ${e.message}", false)
-                errorReply(e.message ?: "فشل الاتصال بمحرك الذكاء الاصطناعي.")
+                logStore.add("vision", Loc.t("فشل: ${e.message}", "Failed: ${e.message}"), false)
+                errorReply(e.message ?: Loc.t("فشل الاتصال بمحرك الذكاء الاصطناعي.", "Could not connect to the AI engine."))
             } catch (e: Exception) {
-                logStore.add("vision", "خطأ: ${e.message ?: e.javaClass.simpleName}", false)
-                errorReply("حدث خطأ غير متوقع: ${e.message ?: e.javaClass.simpleName}")
+                val detail = e.message ?: e.javaClass.simpleName
+                logStore.add("vision", Loc.t("خطأ: $detail", "Error: $detail"), false)
+                errorReply(Loc.t("حدث خطأ غير متوقع: $detail", "An unexpected error occurred: $detail"))
             } finally {
                 _busy.value = false
                 _status.value = ""
@@ -206,7 +211,7 @@ class AgentEngine(
 
     private fun logAiUsage(reply: AiReply) {
         if (reply.usedFallback) {
-            logStore.add("ai", "تم التحويل إلى المزوّد الاحتياطي: ${reply.providerName} (${reply.keyLabel})", true)
+            logStore.add("ai", Loc.t("تم التحويل إلى المزوّد الاحتياطي: ${reply.providerName} (${reply.keyLabel})", "Switched to the backup provider: ${reply.providerName} (${reply.keyLabel})"), true)
         }
     }
 
@@ -233,18 +238,19 @@ class AgentEngine(
     private suspend fun runAgent(command: String, image: ImagePart?) {
         val service = AgentAccessibilityService.instance
         if (service == null || !AgentAccessibilityService.connected.value) {
-            errorReply("خدمة إمكانية الوصول غير مفعّلة. افتح تبويب «الصلاحيات» وفعّل الخدمة أولاً.")
+            errorReply(Loc.t("خدمة إمكانية الوصول غير مفعّلة. افتح تبويب «الصلاحيات» وفعّل الخدمة أولاً.", "Accessibility service is off. Open the Permissions tab and turn the service on first."))
             return
         }
         val steps = ArrayList<String>()
 
         for (step in 1..MAX_STEPS) {
-            _status.value = if (step == 1) "جارٍ قراءة الشاشة..." else "جارٍ قراءة الشاشة... (خطوة $step)"
+            _status.value = if (step == 1) Loc.t("جارٍ قراءة الشاشة...", "Reading the screen…")
+            else Loc.t("جارٍ قراءة الشاشة... (خطوة $step)", "Reading the screen… (step $step)")
             delay(if (step == 1) 150L else SETTLE_DELAY_MS)
             val snapshot = service.capture()
 
             val userMessage = buildUserMessage(command, steps, snapshot.summary)
-            _status.value = "جارٍ التفكير... (خطوة $step)"
+            _status.value = Loc.t("جارٍ التفكير... (خطوة $step)", "Thinking… (step $step)")
             val reply = router.generate(
                 AiRequest(
                     system = SYSTEM_PROMPT,
@@ -258,8 +264,8 @@ class AgentEngine(
 
             val decision = AgentProtocol.parse(reply.text)
             if (decision == null) {
-                logStore.add("ai", "رد غير صالح من النموذج: ${reply.text.take(80)}", false)
-                errorReply("لم أفهم استجابة النموذج. حاول مرة أخرى.")
+                logStore.add("ai", Loc.t("رد غير صالح من النموذج: ${reply.text.take(80)}", "Invalid reply from the model: ${reply.text.take(80)}"), false)
+                errorReply(Loc.t("لم أفهم استجابة النموذج. حاول مرة أخرى.", "I did not understand the model reply. Try again."))
                 return
             }
             if (decision.say.isNotBlank()) say(decision.say)
@@ -272,18 +278,18 @@ class AgentEngine(
             when (safety.verdict) {
                 SafetyVerdict.BLOCK -> {
                     logStore.add("safety", "${action.describe()} — ${safety.title}", false)
-                    addStep(steps, "${action.describe()} ← مرفوض تلقائياً: ${safety.details}")
+                    addStep(steps, "${action.describe()} ← ${Loc.t("مرفوض تلقائياً", "auto-blocked")}: ${safety.details}")
                     continue
                 }
                 SafetyVerdict.CONFIRM -> {
                     val approved = askApproval(safety, action)
                     logStore.add(
                         "safety",
-                        "${action.describe()} — ${if (approved) "وافق المستخدم" else "رفض المستخدم"}",
+                        "${action.describe()} — " + if (approved) Loc.t("وافق المستخدم", "user approved") else Loc.t("رفض المستخدم", "user rejected"),
                         approved
                     )
                     if (!approved) {
-                        say("تم الإلغاء.")
+                        say(Loc.t("تم الإلغاء.", "Cancelled."))
                         return
                     }
                 }
@@ -303,8 +309,8 @@ class AgentEngine(
                 val changed = fresh.blocked || fresh.isKeyboard ||
                     fresh.fingerprint != snapshot.fingerprint
                 if (changed && !ownScreen) {
-                    logStore.add("guard", "تغيّرت الشاشة قبل التنفيذ — إيقاف", false)
-                    say("تغيّرت الشاشة قبل التنفيذ، لذلك أوقفت العملية.")
+                    logStore.add("guard", Loc.t("تغيّرت الشاشة قبل التنفيذ — إيقاف", "Screen changed before the action — stopped"), false)
+                    say(Loc.t("تغيّرت الشاشة قبل التنفيذ، لذلك أوقفت العملية.", "The screen changed before the action, so I stopped it."))
                     return
                 }
             }
@@ -313,10 +319,10 @@ class AgentEngine(
             logStore.add(action.type, "${action.describe()} ← ${result.message}", result.ok)
             addStep(
                 steps,
-                "${action.describe()} ← ${if (result.ok) "نجحت" else "فشلت"}: ${result.message}"
+                "${action.describe()} ← ${if (result.ok) Loc.t("نجحت", "ok") else Loc.t("فشلت", "failed")}: ${result.message}"
             )
         }
-        say("لم أتمكن من إكمال المهمة خلال $MAX_STEPS خطوات. جرّب طلباً أبسط أو أوضح.")
+        say(Loc.t("لم أتمكن من إكمال المهمة خلال $MAX_STEPS خطوات. جرّب طلباً أبسط أو أوضح.", "I could not finish the task in $MAX_STEPS steps. Try a simpler or clearer request."))
     }
 
     private fun addStep(steps: MutableList<String>, line: String) {
@@ -332,7 +338,7 @@ class AgentEngine(
             details = decision.details,
             actionLabel = action.describe()
         )
-        _status.value = "بانتظار موافقتك..."
+        _status.value = Loc.t("بانتظار موافقتك...", "Waiting for your approval…")
         return try {
             deferred.await()
         } finally {
@@ -343,14 +349,14 @@ class AgentEngine(
 
     private fun buildUserMessage(command: String, steps: List<String>, screenSummary: String): String {
         return buildString {
-            appendLine("طلب المستخدم: $command")
+            appendLine(Loc.t("طلب المستخدم: $command", "User request: $command"))
             if (steps.isNotEmpty()) {
                 appendLine()
-                appendLine("سجل الخطوات السابقة:")
+                appendLine(Loc.t("سجل الخطوات السابقة:", "Previous steps:"))
                 steps.forEach { appendLine("- $it") }
             }
             appendLine()
-            appendLine("الشاشة الحالية:")
+            appendLine(Loc.t("الشاشة الحالية:", "Current screen:"))
             append(screenSummary)
         }
     }
@@ -360,7 +366,8 @@ class AgentEngine(
         private const val MAX_LOGGED_STEPS = 10
         private const val SETTLE_DELAY_MS = 500L
 
-        const val DEFAULT_VISION_QUESTION = "صف ما تراه أمام الكاميرا باختصار."
+        fun defaultVisionQuestion(): String =
+            Loc.t("صف ما تراه أمام الكاميرا باختصار.", "Briefly describe what you see in the camera.")
 
         const val VISION_PROMPT =
             "أنت مساعد بصري ذكي داخل تطبيق مساعد صوتي عربي/إنجليزي. انظر إلى الصورة المرفقة وأجب بنفس لغة " +
