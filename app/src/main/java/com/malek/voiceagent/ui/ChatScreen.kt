@@ -93,6 +93,7 @@ fun ChatScreen(
     speech: SpeechController,
     serviceConnected: Boolean,
     settings: AppSettings,
+    assistAt: Long = 0L,
     onOpenGuide: () -> Unit,
     onOpenCamera: () -> Unit,
     onToggleMute: () -> Unit
@@ -155,14 +156,23 @@ fun ChatScreen(
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
+    fun beginListening() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) speech.startListening() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
     fun onMicClick() {
         if (listening) {
             speech.stopListening()
             return
         }
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        if (granted) speech.startListening() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        beginListening()
+    }
+
+    // Opened as the default digital assistant: start listening right away.
+    LaunchedEffect(assistAt) {
+        if (assistAt > 0L && !busy && !listening) beginListening()
     }
 
     fun submit() {
@@ -230,7 +240,7 @@ fun ChatScreen(
         }
         if (!ttsAvailable) {
             Banner(
-                text = "قارئ النصوص العربية (TTS) غير متوفر على هذا الجهاز. الردود ستظهر نصياً فقط.",
+                text = "قارئ النصوص (TTS) بالعربية أو الإنجليزية غير متوفر على هذا الجهاز. الردود ستظهر نصياً فقط.",
                 background = SurfaceBg,
                 textColor = TextDim
             )
