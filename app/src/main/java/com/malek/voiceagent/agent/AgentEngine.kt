@@ -290,12 +290,23 @@ class AgentEngine(
                 SafetyVerdict.ALLOW -> Unit
             }
 
-            // Re-check the live screen right before the action. Stop cleanly if it changed.
-            val fresh = service.capture()
-            if (fresh.blocked || fresh.isKeyboard || fresh.fingerprint != snapshot.fingerprint) {
-                logStore.add("guard", "تغيّرت الشاشة قبل التنفيذ — إيقاف", false)
-                say("تغيّرت الشاشة قبل التنفيذ، لذلك أوقفت العملية.")
-                return
+            // Re-check the live screen only for actions that work on screen elements.
+            // open_app, toggle_setting, press_back and press_home do not depend on the
+            // screen tree, and changes in our own chat screen (new bubbles, status text)
+            // must never cancel the task.
+            val needsScreen = action.type == "tap" || action.type == "type_text" ||
+                action.type == "scroll"
+            if (needsScreen) {
+                val fresh = service.capture()
+                val ownScreen = snapshot.packageName == context.packageName &&
+                    fresh.packageName == context.packageName
+                val changed = fresh.blocked || fresh.isKeyboard ||
+                    fresh.fingerprint != snapshot.fingerprint
+                if (changed && !ownScreen) {
+                    logStore.add("guard", "تغيّرت الشاشة قبل التنفيذ — إيقاف", false)
+                    say("تغيّرت الشاشة قبل التنفيذ، لذلك أوقفت العملية.")
+                    return
+                }
             }
 
             val result = service.execute(action)
