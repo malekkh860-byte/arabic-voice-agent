@@ -181,6 +181,10 @@ class AgentAccessibilityService : AccessibilityService() {
             val bounds = Rect()
             node.getBoundsInScreen(bounds)
             if (bounds.width() > 0 && bounds.height() > 0) {
+                // Note: the node is retained in UiElement so later actions
+                // (tap/type) can use it. It is not recycled here on purpose;
+                // recycling it would invalidate those actions. Nodes are
+                // released by the system when the snapshot goes out of scope.
                 out.add(
                     UiElement(
                         index = out.size + 1,
