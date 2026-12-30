@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.malek.voiceagent.core.ATTRIBUTION
+import com.malek.voiceagent.core.LocalAppLang
 import com.malek.voiceagent.ui.theme.Border
 import com.malek.voiceagent.ui.theme.DangerRed
 import com.malek.voiceagent.ui.theme.PrimaryDark
@@ -34,6 +35,10 @@ import com.malek.voiceagent.ui.theme.SurfaceBg
 import com.malek.voiceagent.ui.theme.SurfaceHigh
 import com.malek.voiceagent.ui.theme.TextDim
 import com.malek.voiceagent.ui.theme.TextMain
+
+/** Returns the Arabic [ar] or English [en] text for the current app language. */
+@Composable
+fun tr(ar: String, en: String): String = if (LocalAppLang.current == "en") en else ar
 
 @Composable
 fun ScreenHeader(

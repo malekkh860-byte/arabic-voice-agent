@@ -50,12 +50,12 @@ import java.util.Locale
 fun LogsScreen(logStore: LogStore) {
     val entries by logStore.entries.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("سجل العمليات", "كل إجراء نفّذه المساعد ونتيجته") {
+        ScreenHeader(tr("سجل العمليات", "Action log"), tr("كل إجراء نفّذه المساعد ونتيجته", "Every action the assistant ran and its result")) {
             if (entries.isNotEmpty()) {
                 IconButton(onClick = { logStore.clear() }) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "مسح السجل",
+                        contentDescription = tr("مسح السجل", "Clear log"),
                         tint = TextDim
                     )
                 }
@@ -69,7 +69,7 @@ fun LogsScreen(logStore: LogStore) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "لا توجد عمليات بعد. جرّب أمراً صوتياً من تبويب المحادثة.",
+                    text = tr("لا توجد عمليات بعد. جرّب أمراً صوتياً من تبويب المحادثة.", "No actions yet. Try a voice command from the Chat tab."),
                     color = TextDim,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -99,7 +99,7 @@ private fun LogRow(entry: LogEntry) {
     ) {
         Icon(
             imageVector = if (entry.ok) Icons.Default.CheckCircle else Icons.Default.Warning,
-            contentDescription = if (entry.ok) "نجحت" else "فشلت",
+            contentDescription = if (entry.ok) tr("نجحت", "Succeeded") else tr("فشلت", "Failed"),
             tint = if (entry.ok) PrimaryGreen else DangerRed,
             modifier = Modifier
                 .padding(top = 2.dp)
@@ -139,19 +139,21 @@ private fun LogRow(entry: LogEntry) {
     }
 }
 
+@Composable
 private fun kindLabel(kind: String): String = when (kind) {
-    "tap" -> "نقر"
-    "type_text" -> "كتابة"
-    "scroll" -> "تمرير"
-    "open_app" -> "فتح تطبيق"
-    "press_back" -> "زر الرجوع"
-    "press_home" -> "زر الرئيسية"
-    "toggle_setting" -> "إعداد"
-    "ai" -> "ذكاء اصطناعي"
-    "vision" -> "رؤية"
-    "safety" -> "أمان"
-    "guard" -> "حماية"
-    "user" -> "طلبك"
+    "tap" -> tr("نقر", "Tap")
+    "type_text" -> tr("كتابة", "Type")
+    "scroll" -> tr("تمرير", "Scroll")
+    "open_app" -> tr("فتح تطبيق", "Open app")
+    "press_back" -> tr("زر الرجوع", "Back")
+    "press_home" -> tr("زر الرئيسية", "Home")
+    "toggle_setting" -> tr("إعداد", "Setting")
+    "ai" -> tr("ذكاء اصطناعي", "AI")
+    "vision" -> tr("رؤية", "Vision")
+    "safety" -> tr("أمان", "Safety")
+    "guard" -> tr("حماية", "Guard")
+    "user" -> tr("طلبك", "Request")
+    "wake" -> tr("كلمة التنبيه", "Wake word")
     else -> kind
 }
 

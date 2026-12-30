@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voice Assistant — Arabic Voice Agent</string>
+    <string name="acc_label">Voice Assistant — Phone control</string>
+    <string name="acc_desc">This service reads the screen content and performs taps, typing, scrolling and back when you ask by voice. It never reads passwords or banking screens, and it asks for your approval before any sensitive action.</string>
+    <string name="attribution">Made by Malek khallouf</string>
+</resources>
