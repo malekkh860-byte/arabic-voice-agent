@@ -76,7 +76,7 @@ class AiRouter(
                     e.rateLimited -> {
                         onCooldown(candidate.isPrimary, candidate.keyIndex, System.currentTimeMillis() + COOLDOWN_RATE_MS)
                     }
-                    e.code == 401 || e.code == 403 || isAuthMessage(e.message) -> {
+                    e.code == 401 || e.code == 403 -> {
                         onCooldown(candidate.isPrimary, candidate.keyIndex, System.currentTimeMillis() + COOLDOWN_AUTH_MS)
                     }
                 }
@@ -132,7 +132,7 @@ class AiRouter(
             } catch (e: AiException) {
                 if (e.rateLimited) {
                     onCooldown(isPrimary, index, System.currentTimeMillis() + COOLDOWN_RATE_MS)
-                } else if (e.code == 401 || e.code == 403 || isAuthMessage(e.message)) {
+                } else if (e.code == 401 || e.code == 403) {
                     onCooldown(isPrimary, index, System.currentTimeMillis() + COOLDOWN_AUTH_MS)
                 }
                 errors.add(Loc.t("المفتاح رقم ${index + 1}: ${e.message}", "Key ${index + 1}: ${e.message}"))
@@ -198,9 +198,6 @@ class AiRouter(
         /** True when a [test] result reports a successful connection. */
         fun testSucceeded(result: String): Boolean =
             result.startsWith("متصل") || result.startsWith("Connected")
-
-        private fun isAuthMessage(message: String): Boolean =
-            message.contains("مفتاح API") || message.contains("api" + " key", ignoreCase = true)
 
         fun mask(key: String): String = when {
             key.length <= 8 -> "••••"
