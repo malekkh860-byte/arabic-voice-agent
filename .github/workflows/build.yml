@@ -94,6 +94,12 @@ jobs:
             الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← المساعد الرقمي ← «المساعد الصوتي — Arabic Voice Agent». بعدها اضغط مطولاً على زر الرئيسية ليبدأ الاستماع فوراً (عربي أو إنجليزي).
 
             Settings → Apps → Default apps → Digital assistant app → "المساعد الصوتي — Arabic Voice Agent". Then long-press the home button to start listening right away (Arabic or English).
+
+            ### كلمة التنبيه / Wake word
+
+            من الإعدادات ← الصوت شغّل «كلمة التنبيه» ثم قل «hey Malek» أو «هاي مالك» أو «أهلاً مالك». تظهر نافذة الميكروفون ويبدأ الاستماع فوراً.
+
+            Settings → Voice → turn on the wake word, then say "hey Malek" or "أهلاً مالك". The mic window opens and listening starts right away.
           make_latest: true
           files: |
             app/build/outputs/apk/release/app-release.apk
