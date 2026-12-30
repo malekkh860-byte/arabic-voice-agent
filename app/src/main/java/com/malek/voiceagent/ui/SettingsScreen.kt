@@ -328,7 +328,7 @@ private fun ProviderEditorBody(
             modifier = Modifier.weight(1f)
         )
         Pill(
-            text = tr("OpenAI متوافق", "OpenAI compatible"),
+            text = tr("OpenAI متوافق", "OpenAI-compatible"),
             selected = config.kind == ProviderKind.OPENAI,
             onClick = {
                 if (config.kind != ProviderKind.OPENAI) {
@@ -588,7 +588,7 @@ private fun ProviderEditorBody(
                 label = { Text(tr("بحث في النماذج (${all.size})", "Search models (${all.size})")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = fieldColors()
             )
             Spacer(Modifier.height(8.dp))
