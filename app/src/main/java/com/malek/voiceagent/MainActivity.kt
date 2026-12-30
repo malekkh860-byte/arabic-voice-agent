@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.malek.voiceagent.core.AppGraph
 import com.malek.voiceagent.ui.MainScreen
 import com.malek.voiceagent.ui.theme.AgentTheme
+import com.malek.voiceagent.voice.WakeWordService
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +26,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppGraph.init(applicationContext)
         AppGraph.speech.initTts()
+        // Restart the wake word listener if the user enabled it earlier.
+        if (AppGraph.settingsStore.settings.value.wakeWordEnabled) {
+            WakeWordService.start(this)
+        }
         setContent {
             // The whole app is Arabic, so the layout direction is always RTL.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -38,5 +43,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppGraph.appVisible = true
+    }
+
+    override fun onPause() {
+        AppGraph.appVisible = false
+        super.onPause()
     }
 }

@@ -10,6 +10,10 @@ object AppGraph {
     lateinit var appContext: Context
         private set
 
+    /** True while the main screen is visible (used by the wake word service). */
+    @Volatile
+    var appVisible: Boolean = false
+
     val settingsStore: SettingsStore by lazy { SettingsStore(appContext) }
     val logStore: LogStore by lazy { LogStore(appContext) }
     val router: AiRouter by lazy {
