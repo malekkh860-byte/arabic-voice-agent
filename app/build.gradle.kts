@@ -16,42 +16,20 @@ android {
         versionName = "1.3.3"
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank() && File(keystorePath).exists()) {
-                storeFile = File(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-                // Sign with both v1 (JAR) and v2 schemes: some MIUI/Poco
-                // installers reject v2-only APKs.
-                enableV1Signing = true
-                enableV2Signing = true
-            } else {
-                enableV1Signing = true
-                enableV2Signing = true
-                // Fallback to the debug key for local builds without a keystore.
-                initWith(signingConfigs.getByName("debug"))
-            }
-        }
-    }
-
     buildTypes {
         debug {
             isMinifyEnabled = false
         }
         release {
-            // The release build is shrunk with R8 to keep the APK small.
-            // It is signed with a stable keystore in CI (KEYSTORE_* secrets),
-            // or with the debug key for local builds.
+            // Signed with the debug key (v1+v2), exactly like the first
+            // working version, so it installs on MIUI/Poco devices.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
