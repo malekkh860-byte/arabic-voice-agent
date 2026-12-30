@@ -98,7 +98,7 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
     ) { }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("الإعدادات", "المزوّدون والمفاتيح والنماذج والصوت")
+        ScreenHeader(tr("الإعدادات", "Settings"), tr("المزوّدون والمفاتيح والنماذج والصوت", "Providers, keys, models and voice"))
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -106,7 +106,37 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 .padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SectionCard(title = "المزوّد الأساسي") {
+            SectionCard(title = tr("لغة التطبيق", "App language")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Pill(
+                        text = "العربية",
+                        selected = settings.language == "ar",
+                        onClick = { settingsStore.update { it.copy(language = "ar") } },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Pill(
+                        text = "English",
+                        selected = settings.language == "en",
+                        onClick = { settingsStore.update { it.copy(language = "en") } },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = tr(
+                        "تتغير لغة الواجهة والرسائل فوراً. يمكنك دائماً التحدث بالعربية أو الإنجليزية، والردود تُنطق بلغة الرد.",
+                        "The interface and messages change right away. You can always speak Arabic or English, and replies are spoken in the language of the reply."
+                    ),
+                    color = TextDim,
+                    style = MaterialTheme.typography.bodySmall,
+                    lineHeight = 18.sp
+                )
+            }
+
+            SectionCard(title = tr("المزوّد الأساسي", "Primary provider")) {
                 ProviderEditorBody(
                     config = settings.primary,
                     isPrimary = true,
@@ -118,8 +148,11 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
 
             SectionCard {
                 ToggleRow(
-                    title = "المزوّد الاحتياطي",
-                    subtitle = "مزوّد ثانٍ بمفاتهجه الخاصة. يُستخدم تلقائياً عند انتهاء حصة كل مفاتيح الأساسي أو فشلها.",
+                    title = tr("المزوّد الاحتياطي", "Backup provider"),
+                    subtitle = tr(
+                        "مزوّد ثانٍ بمفاتهجه الخاصة. يُستخدم تلقائياً عند انتهاء حصة كل مفاتيح الأساسي أو فشلها.",
+                        "A second provider with its own keys. It is used automatically when every primary key runs out of quota or fails."
+                    ),
                     checked = settings.secondaryEnabled,
                     onChange = { checked -> settingsStore.update { it.copy(secondaryEnabled = checked) } }
                 )
@@ -137,10 +170,13 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 }
             }
 
-            SectionCard(title = "الصوت") {
+            SectionCard(title = tr("الصوت", "Voice")) {
                 ToggleRow(
-                    title = "نطق ردود المساعد",
-                    subtitle = "قراءة الردود بصوت عربي عبر محرك TTS في الجهاز",
+                    title = tr("نطق ردود المساعد", "Speak assistant replies"),
+                    subtitle = tr(
+                        "قراءة الردود بالعربية أو الإنجليزية عبر محرك TTS في الجهاز",
+                        "Read replies aloud in Arabic or English with the device TTS engine"
+                    ),
                     checked = settings.speakReplies,
                     onChange = { value -> settingsStore.update { it.copy(speakReplies = value) } }
                 )
@@ -148,8 +184,8 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 HorizontalDivider(color = Border)
                 Spacer(Modifier.height(8.dp))
                 ToggleRow(
-                    title = "كتم الصوت",
-                    subtitle = "إيقاف كل الردود الصوتية مؤقتاً",
+                    title = tr("كتم الصوت", "Mute sound"),
+                    subtitle = tr("إيقاف كل الردود الصوتية مؤقتاً", "Stop all voice replies for now"),
                     checked = settings.ttsMuted,
                     onChange = { value ->
                         settingsStore.update { it.copy(ttsMuted = value) }
@@ -160,8 +196,11 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 HorizontalDivider(color = Border)
                 Spacer(Modifier.height(8.dp))
                 ToggleRow(
-                    title = "كلمة التنبيه «hey Malek»",
-                    subtitle = "يستمع في الخلفية عندما يكون التطبيق مغلقاً. قل «hey Malek» ثم أمرك مباشرة. يظهر إشعار دائم، ولا يعمل على شاشة القفل.",
+                    title = tr("كلمة التنبيه «hey Malek»", "Wake word “hey Malek”"),
+                    subtitle = tr(
+                        "يستمع في الخلفية عندما يكون التطبيق مغلقاً. قل «hey Malek» أو «أهلاً مالك» ثم أمرك مباشرة. يظهر إشعار دائم، ولا يعمل على شاشة القفل.",
+                        "Listens in the background when the app is closed. Say “hey Malek” or “أهلاً مالك”, then your command. A permanent notification is shown. It does not work on the lock screen."
+                    ),
                     checked = settings.wakeWordEnabled,
                     onChange = { on ->
                         settingsStore.update { it.copy(wakeWordEnabled = on) }
@@ -185,16 +224,19 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 )
             }
 
-            SectionCard(title = "حول التطبيق") {
+            SectionCard(title = tr("حول التطبيق", "About the app")) {
                 Text(
-                    text = "المساعد الصوتي — إصدار $APP_VERSION",
+                    text = tr("المساعد الصوتي — إصدار $APP_VERSION", "Voice Assistant — version $APP_VERSION"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMain,
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "مساعد صوتي عربي مفتوح المصدر (رخصة MIT). يعمل بالكامل على الهاتف، بدون روت وبدون حاسوب.",
+                    text = tr(
+                        "مساعد صوتي عربي مفتوح المصدر (رخصة MIT). يعمل بالكامل على الهاتف، بدون روت وبدون حاسوب.",
+                        "Open-source voice assistant for Arabic and English (MIT license). It runs fully on the phone, with no root and no computer."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextDim,
                     lineHeight = 20.sp
@@ -224,7 +266,10 @@ fun SettingsScreen(settingsStore: SettingsStore, router: AiRouter) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "مفاتيح API محفوظة مشفّرة على الجهاز عبر Android Keystore، ولا تُرسل إلا إلى مزوّد الذكاء الاصطناعي الذي تختاره.",
+                    text = tr(
+                        "مفاتيح API محفوظة مشفّرة على الجهاز عبر Android Keystore، ولا تُرسل إلا إلى مزوّد الذكاء الاصطناعي الذي تختاره.",
+                        "API keys are stored encrypted on the device with Android Keystore, and are sent only to the AI provider you choose."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextDim,
                     lineHeight = 20.sp
@@ -283,7 +328,7 @@ private fun ProviderEditorBody(
             modifier = Modifier.weight(1f)
         )
         Pill(
-            text = "OpenAI متوافق",
+            text = tr("OpenAI متوافق", "OpenAI compatible"),
             selected = config.kind == ProviderKind.OPENAI,
             onClick = {
                 if (config.kind != ProviderKind.OPENAI) {
@@ -307,10 +352,13 @@ private fun ProviderEditorBody(
         OutlinedTextField(
             value = config.baseUrl,
             onValueChange = { onChange(config.copy(baseUrl = it)) },
-            label = { Text("عنوان Base URL") },
+            label = { Text(tr("عنوان Base URL", "Base URL")) },
             supportingText = {
                 Text(
-                    text = "مثال: https://openrouter.ai/api/v1 أو عنوان Cloudflare Workers AI أو خادمك الخاص",
+                    text = tr(
+                        "مثال: https://openrouter.ai/api/v1 أو عنوان Cloudflare Workers AI أو خادمك الخاص",
+                        "Example: https://openrouter.ai/api/v1, or a Cloudflare Workers AI URL, or your own server"
+                    ),
                     color = TextDim
                 )
             },
@@ -325,13 +373,16 @@ private fun ProviderEditorBody(
     // ---- API keys pool
     val now = System.currentTimeMillis()
     Text(
-        text = "مفاتيح API (${config.activeKeys().size})",
+        text = tr("مفاتيح API (${config.activeKeys().size})", "API keys (${config.activeKeys().size})"),
         color = TextMain,
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = FontWeight.Bold
     )
     Text(
-        text = "يمكنك إضافة عدة مفاتيح. عند انتهاء حصة مفتاح (429) أو رفضه ينتقل المساعد تلقائياً إلى المفتاح التالي ثم إلى المزوّد الاحتياطي.",
+        text = tr(
+            "يمكنك إضافة عدة مفاتيح. عند انتهاء حصة مفتاح (429) أو رفضه ينتقل المساعد تلقائياً إلى المفتاح التالي ثم إلى المزوّد الاحتياطي.",
+            "You can add several keys. When a key runs out of quota (429) or is rejected, the assistant moves automatically to the next key, then to the backup provider."
+        ),
         color = TextDim,
         style = MaterialTheme.typography.bodySmall,
         lineHeight = 18.sp
@@ -364,7 +415,7 @@ private fun ProviderEditorBody(
             value = newKey,
             onValueChange = { newKey = it },
             modifier = Modifier.weight(1f),
-            label = { Text("أضف مفتاح API") },
+            label = { Text(tr("أضف مفتاح API", "Add API key")) },
             placeholder = {
                 Text(
                     text = if (config.kind == ProviderKind.GEMINI) "AIza..." else "sk-...",
@@ -377,7 +428,7 @@ private fun ProviderEditorBody(
                 IconButton(onClick = { showNewKey = !showNewKey }) {
                     Icon(
                         imageVector = Icons.Default.Lock,
-                        contentDescription = if (showNewKey) "إخفاء المفتاح" else "إظهار المفتاح",
+                        contentDescription = if (showNewKey) tr("إخفاء المفتاح", "Hide key") else tr("إظهار المفتاح", "Show key"),
                         tint = if (showNewKey) PrimaryGreen else TextDim
                     )
                 }
@@ -398,7 +449,7 @@ private fun ProviderEditorBody(
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen, contentColor = PrimaryDark)
         ) {
-            Text("إضافة", fontWeight = FontWeight.Bold)
+            Text(tr("إضافة", "Add"), fontWeight = FontWeight.Bold)
         }
     }
 
@@ -408,13 +459,16 @@ private fun ProviderEditorBody(
     OutlinedTextField(
         value = config.model,
         onValueChange = { onChange(config.copy(model = it)) },
-        label = { Text("اسم الموديل الحالي") },
+        label = { Text(tr("اسم الموديل الحالي", "Current model name")) },
         supportingText = {
             Text(
                 text = if (config.kind == ProviderKind.GEMINI) {
-                    "مثال: gemini-2.5-flash أو gemini-flash-latest"
+                    tr("مثال: gemini-2.5-flash أو gemini-flash-latest", "Example: gemini-2.5-flash or gemini-flash-latest")
                 } else {
-                    "مثال: meta-llama/llama-3.3-70b-instruct:free أو @cf/meta/llama-3.1-8b-instruct"
+                    tr(
+                        "مثال: meta-llama/llama-3.3-70b-instruct:free أو @cf/meta/llama-3.1-8b-instruct",
+                        "Example: meta-llama/llama-3.3-70b-instruct:free or @cf/meta/llama-3.1-8b-instruct"
+                    )
                 },
                 color = TextDim
             )
@@ -434,7 +488,7 @@ private fun ProviderEditorBody(
             testResult = null
             scope.launch {
                 val result = onTest(config)
-                testOk = result.startsWith("متصل")
+                testOk = AiRouter.testSucceeded(result)
                 testResult = result
                 testing = false
             }
@@ -451,7 +505,7 @@ private fun ProviderEditorBody(
             )
             Spacer(Modifier.width(8.dp))
         }
-        Text(if (testing) "جارٍ الاختبار..." else "اختبار الاتصال")
+        Text(if (testing) tr("جارٍ الاختبار...", "Testing…") else tr("اختبار الاتصال", "Test connection"))
     }
 
     val result = testResult
@@ -471,14 +525,14 @@ private fun ProviderEditorBody(
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "قائمة النماذج",
+            text = tr("قائمة النماذج", "Model list"),
             color = TextMain,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f)
         )
         TextButton(onClick = { modelsExpanded = !modelsExpanded }) {
-            Text(if (modelsExpanded) "إخفاء" else "عرض", color = PrimaryGreen)
+            Text(if (modelsExpanded) tr("إخفاء", "Hide") else tr("عرض", "Show"), color = PrimaryGreen)
         }
         TextButton(
             onClick = {
@@ -495,7 +549,7 @@ private fun ProviderEditorBody(
             },
             enabled = !fetching
         ) {
-            Text(if (fetching) "جارٍ الجلب..." else "تحديث من المزوّد", color = PrimaryGreen)
+            Text(if (fetching) tr("جارٍ الجلب...", "Loading…") else tr("تحديث من المزوّد", "Refresh from provider"), color = PrimaryGreen)
         }
     }
 
@@ -507,7 +561,10 @@ private fun ProviderEditorBody(
             .distinctBy { it.id }
         if (fetchAttempted && fetchedModels.isEmpty() && !fetching) {
             Text(
-                text = "تعذر جلب القائمة من المزوّد. تحقق من المفتاح والعنوان، أو اختر من القائمة المحفوظة.",
+                text = tr(
+                    "تعذر جلب القائمة من المزوّد. تحقق من المفتاح والعنوان، أو اختر من القائمة المحفوظة.",
+                    "Could not load the list from the provider. Check the key and the URL, or choose from the saved list."
+                ),
                 color = WarningYellow,
                 style = MaterialTheme.typography.bodySmall,
                 lineHeight = 18.sp
@@ -516,7 +573,10 @@ private fun ProviderEditorBody(
         }
         if (all.isEmpty()) {
             Text(
-                text = "لا توجد نماذج محفوظة لهذا المزوّد. اضغط «تحديث من المزوّد» أو اكتب اسم الموديل يدوياً بالأعلى.",
+                text = tr(
+                    "لا توجد نماذج محفوظة لهذا المزوّد. اضغط «تحديث من المزوّد» أو اكتب اسم الموديل يدوياً بالأعلى.",
+                    "There are no saved models for this provider. Tap “Refresh from provider” or type the model name above."
+                ),
                 color = TextDim,
                 style = MaterialTheme.typography.bodySmall,
                 lineHeight = 18.sp
@@ -525,7 +585,7 @@ private fun ProviderEditorBody(
             OutlinedTextField(
                 value = modelFilter,
                 onValueChange = { modelFilter = it },
-                label = { Text("بحث في النماذج (${all.size})") },
+                label = { Text(tr("بحث في النماذج (${all.size})", "Search models (${all.size})")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -573,7 +633,7 @@ private fun KeyRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "المفتاح ${index + 1} — ${entry.masked()}",
+                text = tr("المفتاح ${index + 1} — ${entry.masked()}", "Key ${index + 1} — ${entry.masked()}"),
                 color = TextMain,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
@@ -581,13 +641,13 @@ private fun KeyRow(
             if (cooling) {
                 val minutes = ((entry.exhaustedUntil - now) / 60_000L) + 1L
                 Text(
-                    text = "منتهي الحصة مؤقتاً — يعود بعد $minutes دقيقة",
+                    text = tr("منتهي الحصة مؤقتاً — يعود بعد $minutes دقيقة", "Out of quota for now — back in $minutes min"),
                     color = WarningYellow,
                     style = MaterialTheme.typography.labelSmall
                 )
             } else {
                 Text(
-                    text = "نشط",
+                    text = tr("نشط", "Active"),
                     color = PrimaryGreen,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -595,13 +655,13 @@ private fun KeyRow(
         }
         if (cooling) {
             TextButton(onClick = onReactivate) {
-                Text("إعادة تفعيل", color = TextDim, style = MaterialTheme.typography.labelSmall)
+                Text(tr("إعادة تفعيل", "Reactivate"), color = TextDim, style = MaterialTheme.typography.labelSmall)
             }
         }
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Default.Delete,
-                contentDescription = "حذف المفتاح",
+                contentDescription = tr("حذف المفتاح", "Delete key"),
                 tint = TextDim
             )
         }
@@ -646,7 +706,7 @@ private fun ModelRow(
             }
             if (selected) {
                 Text(
-                    text = "محدد ✓",
+                    text = tr("محدد ✓", "Selected ✓"),
                     color = PrimaryGreen,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold
@@ -659,7 +719,7 @@ private fun ModelRow(
                 enabled = !selected,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
             ) {
-                Text(if (selected) "محدد" else "اختيار", color = if (selected) TextDim else PrimaryGreen)
+                Text(if (selected) tr("محدد", "Selected") else tr("اختيار", "Choose"), color = if (selected) TextDim else PrimaryGreen)
             }
             TextButton(
                 onClick = {
@@ -668,7 +728,7 @@ private fun ModelRow(
                     result = null
                     scope.launch {
                         val r = onTest()
-                        ok = r.startsWith("متصل")
+                        ok = AiRouter.testSucceeded(r)
                         result = r
                         testing = false
                     }
@@ -676,7 +736,7 @@ private fun ModelRow(
                 enabled = !testing,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
             ) {
-                Text(if (testing) "جارٍ الاختبار..." else "اختبار الاتصال", color = PrimaryGreen)
+                Text(if (testing) tr("جارٍ الاختبار...", "Testing…") else tr("اختبار الاتصال", "Test connection"), color = PrimaryGreen)
             }
         }
         val r = result
