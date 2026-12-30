@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.malek.voiceagent.MainActivity
 import com.malek.voiceagent.R
 import com.malek.voiceagent.core.AppGraph
+import com.malek.voiceagent.core.Loc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -130,7 +131,7 @@ class WakeWordService : Service() {
         serviceScope.launch {
             AppGraph.engine.pendingApproval.collect { approval ->
                 if (approval != null && !AppGraph.appVisible) {
-                    AppGraph.speech.speak("هذه العملية تحتاج موافقتك. افتح التطبيق ثم أعد الطلب.")
+                    AppGraph.speech.speak(Loc.t("هذه العملية تحتاج موافقتك. افتح التطبيق ثم أعد الطلب.", "This action needs your approval. Open the app and ask again."))
                     AppGraph.engine.reject()
                 }
             }
@@ -159,10 +160,10 @@ class WakeWordService : Service() {
                 nm?.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_ID,
-                        "كلمة التنبيه",
+                        Loc.t("كلمة التنبيه", "Wake word"),
                         NotificationManager.IMPORTANCE_LOW
                     ).apply {
-                        description = "إشعار دائم أثناء الاستماع لكلمة hey Malek أو أهلاً مالك"
+                        description = Loc.t("إشعار دائم أثناء الاستماع لكلمة hey Malek أو أهلاً مالك", "Ongoing notification while listening for the wake word")
                         setShowBadge(false)
                     }
                 )
@@ -175,8 +176,8 @@ class WakeWordService : Service() {
             )
             val notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_mic)
-                .setContentTitle("المساعد الصوتي يستمع لـ «hey Malek» أو «أهلاً مالك»")
-                .setContentText("قل «hey Malek» أو «أهلاً مالك» ثم أمرك. تظهر نافذة الميكروفون تلقائياً.")
+                .setContentTitle(Loc.t("المساعد الصوتي يستمع لـ «hey Malek» أو «أهلاً مالك»", "Voice Assistant is listening for “hey Malek”"))
+                .setContentText(Loc.t("قل «hey Malek» أو «أهلاً مالك» ثم أمرك. تظهر نافذة الميكروفون تلقائياً.", "Say “hey Malek” or “أهلاً مالك”, then your command. The mic window opens by itself."))
                 .setContentIntent(openApp)
                 .setOngoing(true)
                 .setSilent(true)
@@ -259,7 +260,7 @@ class WakeWordService : Service() {
         if (now - lastWakeAt < WAKE_COOLDOWN_MS) return
         lastWakeAt = now
         releaseMic()
-        AppGraph.logStore.add("user", "كلمة التنبيه: hey Malek", true)
+        AppGraph.logStore.add("user", Loc.t("كلمة التنبيه: hey Malek", "Wake word: hey Malek"), true)
         // Show the mic window: bring the assistant to the front in listening mode.
         try {
             val open = Intent(this, MainActivity::class.java).apply {
@@ -272,7 +273,8 @@ class WakeWordService : Service() {
             }
             startActivity(open)
         } catch (e: Exception) {
-            AppGraph.logStore.add("wake", "تعذر فتح نافذة الميكروفون: ${e.message ?: "خطأ غير معروف"}", false)
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            AppGraph.logStore.add("wake", Loc.t("تعذر فتح نافذة الميكروفون: $why", "Could not open the mic window: $why"), false)
         }
     }
 
