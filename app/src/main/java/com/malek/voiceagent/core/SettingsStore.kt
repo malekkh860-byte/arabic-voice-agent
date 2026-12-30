@@ -52,7 +52,8 @@ data class AppSettings(
     val secondary: ProviderConfig = ProviderConfig(ProviderKind.OPENAI, keys = emptyList()),
     val secondaryEnabled: Boolean = false,
     val speakReplies: Boolean = true,
-    val ttsMuted: Boolean = false
+    val ttsMuted: Boolean = false,
+    val wakeWordEnabled: Boolean = false
 )
 
 /**
@@ -85,7 +86,8 @@ class SettingsStore(context: Context) {
             ),
             secondaryEnabled = prefs.getBoolean(K_SECONDARY_ENABLED, false),
             speakReplies = prefs.getBoolean(K_SPEAK_REPLIES, true),
-            ttsMuted = prefs.getBoolean(K_TTS_MUTED, false)
+            ttsMuted = prefs.getBoolean(K_TTS_MUTED, false),
+            wakeWordEnabled = prefs.getBoolean(K_WAKE_WORD, false)
         )
     }
 
@@ -142,6 +144,7 @@ class SettingsStore(context: Context) {
             .putBoolean(K_SECONDARY_ENABLED, next.secondaryEnabled)
             .putBoolean(K_SPEAK_REPLIES, next.speakReplies)
             .putBoolean(K_TTS_MUTED, next.ttsMuted)
+            .putBoolean(K_WAKE_WORD, next.wakeWordEnabled)
             .remove(K_PRIMARY_KEY_LEGACY)
             .remove(K_SECONDARY_KEY_LEGACY)
             .apply()
@@ -183,5 +186,6 @@ class SettingsStore(context: Context) {
         private const val K_SECONDARY_ENABLED = "secondary_enabled"
         private const val K_SPEAK_REPLIES = "speak_replies"
         private const val K_TTS_MUTED = "tts_muted"
+        private const val K_WAKE_WORD = "wake_word_enabled"
     }
 }
