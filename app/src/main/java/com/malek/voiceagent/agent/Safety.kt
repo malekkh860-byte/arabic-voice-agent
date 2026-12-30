@@ -1,5 +1,7 @@
 package com.malek.voiceagent.agent
 
+import com.malek.voiceagent.core.Loc
+
 enum class SafetyVerdict { ALLOW, CONFIRM, BLOCK }
 
 data class SafetyDecision(
@@ -75,15 +77,21 @@ object Safety {
         if (snapshot.blocked && action.type != "press_back" && action.type != "press_home") {
             return SafetyDecision(
                 SafetyVerdict.BLOCK,
-                "شاشة محمية",
-                "لا يمكن تنفيذ هذه العملية على شاشة بنكية أو شاشة قفل. اطلب من المستخدم إكمالها يدوياً أو استخدم press_back للخروج."
+                Loc.t("شاشة محمية", "Protected screen"),
+                Loc.t(
+                    "لا يمكن تنفيذ هذه العملية على شاشة بنكية أو شاشة قفل. اطلب من المستخدم إكمالها يدوياً أو استخدم press_back للخروج.",
+                    "This action cannot run on a banking or lock screen. Ask the user to do it by hand, or use press_back to leave."
+                )
             )
         }
         if (snapshot.isKeyboard && action.type != "press_back" && action.type != "press_home") {
             return SafetyDecision(
                 SafetyVerdict.BLOCK,
-                "لوحة المفاتيح مفتوحة",
-                "اضغط press_back لإغلاق لوحة المفاتيح أولاً ثم أعد المحاولة."
+                Loc.t("لوحة المفاتيح مفتوحة", "Keyboard is open"),
+                Loc.t(
+                    "اضغط press_back لإغلاق لوحة المفاتيح أولاً ثم أعد المحاولة.",
+                    "Use press_back to close the keyboard first, then try again."
+                )
             )
         }
         return when (action.type) {
@@ -91,7 +99,11 @@ object Safety {
                 val el = snapshot.elements.firstOrNull { it.index == action.elementId }
                     ?: return SafetyDecision(SafetyVerdict.ALLOW) // The service reports "not found".
                 if (el.password) {
-                    return SafetyDecision(SafetyVerdict.BLOCK, "حقل كلمة مرور", "لا يمكن النقر على حقول كلمات المرور.")
+                    return SafetyDecision(
+                        SafetyVerdict.BLOCK,
+                        Loc.t("حقل كلمة مرور", "Password field"),
+                        Loc.t("لا يمكن النقر على حقول كلمات المرور.", "Password fields cannot be tapped.")
+                    )
                 }
                 val label = el.text.ifBlank { el.node.contentDescription?.toString().orEmpty() }
                 classifyText(label) ?: SafetyDecision(SafetyVerdict.ALLOW)
@@ -99,7 +111,11 @@ object Safety {
             "type_text" -> {
                 val el = snapshot.elements.firstOrNull { it.index == action.elementId }
                 if (el?.password == true) {
-                    SafetyDecision(SafetyVerdict.BLOCK, "حقل كلمة مرور", "لا يمكن الكتابة في حقل كلمة مرور.")
+                    SafetyDecision(
+                        SafetyVerdict.BLOCK,
+                        Loc.t("حقل كلمة مرور", "Password field"),
+                        Loc.t("لا يمكن الكتابة في حقل كلمة مرور.", "Text cannot be typed into a password field.")
+                    )
                 } else {
                     SafetyDecision(SafetyVerdict.ALLOW)
                 }
@@ -109,24 +125,30 @@ object Safety {
                 when {
                     isDialerPackage(pkg) -> SafetyDecision(
                         SafetyVerdict.CONFIRM,
-                        "فتح تطبيق الاتصال",
-                        "سيتم فتح تطبيق الهاتف. هل تسمح؟ قد تؤدي الخطوات التالية إلى إجراء مكالمة."
+                        Loc.t("فتح تطبيق الاتصال", "Open the phone app"),
+                        Loc.t(
+                            "سيتم فتح تطبيق الهاتف. هل تسمح؟ قد تؤدي الخطوات التالية إلى إجراء مكالمة.",
+                            "The phone app will open. Allow? The next steps may start a call."
+                        )
                     )
                     isSensitivePackage(pkg) -> SafetyDecision(
                         SafetyVerdict.CONFIRM,
-                        "فتح تطبيق مالي",
-                        "سيتم فتح تطبيق بنكي أو للدفع ($pkg). لن يتمكن المساعد من قراءة محتواه."
+                        Loc.t("فتح تطبيق مالي", "Open a financial app"),
+                        Loc.t(
+                            "سيتم فتح تطبيق بنكي أو للدفع ($pkg). لن يتمكن المساعد من قراءة محتواه.",
+                            "A banking or payment app will open ($pkg). The assistant will not be able to read its content."
+                        )
                     )
                     else -> SafetyDecision(SafetyVerdict.ALLOW)
                 }
             }
             "toggle_setting" -> when (AgentProtocol.normalizeSettingName(action.name)) {
                 "flashlight" -> SafetyDecision(SafetyVerdict.ALLOW)
-                "wifi" -> confirmSetting("الواي فاي")
-                "bluetooth" -> confirmSetting("البلوتوث")
-                "airplane" -> confirmSetting("وضع الطيران")
-                "location" -> confirmSetting("الموقع (GPS)")
-                "dnd" -> confirmSetting("وضع عدم الإزعاج")
+                "wifi" -> confirmSetting(Loc.t("الواي فاي", "Wi-Fi"))
+                "bluetooth" -> confirmSetting(Loc.t("البلوتوث", "Bluetooth"))
+                "airplane" -> confirmSetting(Loc.t("وضع الطيران", "Airplane mode"))
+                "location" -> confirmSetting(Loc.t("الموقع (GPS)", "Location (GPS)"))
+                "dnd" -> confirmSetting(Loc.t("وضع عدم الإزعاج", "Do Not Disturb"))
                 else -> SafetyDecision(SafetyVerdict.ALLOW)
             }
             else -> SafetyDecision(SafetyVerdict.ALLOW)
@@ -135,8 +157,8 @@ object Safety {
 
     private fun confirmSetting(label: String) = SafetyDecision(
         SafetyVerdict.CONFIRM,
-        "تغيير إعداد حساس",
-        "سيتم فتح إعدادات $label. هل تسمح؟"
+        Loc.t("تغيير إعداد حساس", "Change a sensitive setting"),
+        Loc.t("سيتم فتح إعدادات $label. هل تسمح؟", "The $label settings will open. Allow?")
     )
 
     private fun classifyText(raw: String): SafetyDecision? {
@@ -147,23 +169,35 @@ object Safety {
         return when {
             hit(MONEY_WORDS) -> SafetyDecision(
                 SafetyVerdict.CONFIRM,
-                "عملية دفع أو شراء",
-                "هل تريد الضغط على «$shown»؟ قد تؤدي هذه العملية إلى دفع مال أو شراء."
+                Loc.t("عملية دفع أو شراء", "Payment or purchase"),
+                Loc.t(
+                    "هل تريد الضغط على «$shown»؟ قد تؤدي هذه العملية إلى دفع مال أو شراء.",
+                    "Do you want to tap “$shown”? This may pay money or buy something."
+                )
             )
             hit(CALL_WORDS) -> SafetyDecision(
                 SafetyVerdict.CONFIRM,
-                "إجراء مكالمة",
-                "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى بدء مكالمة."
+                Loc.t("إجراء مكالمة", "Make a call"),
+                Loc.t(
+                    "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى بدء مكالمة.",
+                    "Do you want to tap “$shown”? This may start a call."
+                )
             )
             hit(DELETE_WORDS) -> SafetyDecision(
                 SafetyVerdict.CONFIRM,
-                "حذف أو إزالة",
-                "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى حذف بيانات."
+                Loc.t("حذف أو إزالة", "Delete or remove"),
+                Loc.t(
+                    "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى حذف بيانات.",
+                    "Do you want to tap “$shown”? This may delete data."
+                )
             )
             hit(SEND_WORDS) -> SafetyDecision(
                 SafetyVerdict.CONFIRM,
-                "إرسال",
-                "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى إرسال رسالة أو نشر محتوى."
+                Loc.t("إرسال", "Send"),
+                Loc.t(
+                    "هل تريد الضغط على «$shown»؟ قد يؤدي هذا إلى إرسال رسالة أو نشر محتوى.",
+                    "Do you want to tap “$shown”? This may send a message or post content."
+                )
             )
             else -> null
         }

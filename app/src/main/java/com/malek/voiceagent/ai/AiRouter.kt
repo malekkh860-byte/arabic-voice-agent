@@ -1,6 +1,7 @@
 package com.malek.voiceagent.ai
 
 import com.malek.voiceagent.core.AppSettings
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.core.ProviderConfig
 import com.malek.voiceagent.core.ProviderKind
 import kotlinx.coroutines.CancellationException
@@ -75,7 +76,7 @@ class AiRouter(
                     e.rateLimited -> {
                         onCooldown(candidate.isPrimary, candidate.keyIndex, System.currentTimeMillis() + COOLDOWN_RATE_MS)
                     }
-                    e.code == 401 || e.code == 403 || e.message.contains("مفتاح API") -> {
+                    e.code == 401 || e.code == 403 || isAuthMessage(e.message) -> {
                         onCooldown(candidate.isPrimary, candidate.keyIndex, System.currentTimeMillis() + COOLDOWN_AUTH_MS)
                     }
                 }
@@ -85,9 +86,12 @@ class AiRouter(
         if (candidates.size == 1 && lastError != null) throw lastError
         val summary = attempts.take(3).joinToString(" | ").take(320)
         val message = if (lastError?.rateLimited == true && attempts.size > 1) {
-            "انتهت حصة جميع المفاتيح المجرّبة. أضف مفتاحاً جديداً أو حاول لاحقاً. التفاصيل: $summary"
+            Loc.t(
+                "انتهت حصة جميع المفاتيح المجرّبة. أضف مفتاحاً جديداً أو حاول لاحقاً. التفاصيل: $summary",
+                "All tried keys are out of quota. Add a new key or try later. Details: $summary"
+            )
         } else {
-            "فشلت جميع المحاولات (${attempts.size}): $summary"
+            Loc.t("فشلت جميع المحاولات (${attempts.size}): $summary", "All attempts failed (${attempts.size}): $summary")
         }
         throw AiException(lastError?.code ?: 0, message, lastError?.rateLimited == true)
     }
@@ -97,18 +101,18 @@ class AiRouter(
      * Marks exhausted/rejected keys in cooldown, like [generate] does.
      */
     suspend fun test(config: ProviderConfig, isPrimary: Boolean): String {
-        val model = config.model.ifBlank { return "اختر اسم الموديل أولاً ❌" }
+        val model = config.model.ifBlank { return Loc.t("اختر اسم الموديل أولاً ❌", "Choose a model name first ❌") }
         if (config.kind == ProviderKind.OPENAI && config.baseUrl.isBlank()) {
-            return "أضف عنوان Base URL أولاً ❌"
+            return Loc.t("أضف عنوان Base URL أولاً ❌", "Add the Base URL first ❌")
         }
         val entries = config.keys.withIndex().filter { it.value.key.isNotBlank() }
-        if (entries.isEmpty()) return "أضف مفتاح API أولاً ❌"
+        if (entries.isEmpty()) return Loc.t("أضف مفتاح API أولاً ❌", "Add an API key first ❌")
 
         val now = System.currentTimeMillis()
         val ordered = entries.sortedBy { it.value.exhaustedUntil }
         val request = AiRequest(
-            system = "أنت مساعد لاختبار الاتصال. أجب بجملة قصيرة جداً.",
-            user = "قل: تم الاتصال",
+            system = Loc.t("أنت مساعد لاختبار الاتصال. أجب بجملة قصيرة جداً.", "You are a connection test assistant. Reply with a very short sentence."),
+            user = Loc.t("قل: تم الاتصال", "Say: Connected"),
             maxTokens = 1024,
             jsonMode = false
         )
@@ -117,22 +121,25 @@ class AiRouter(
             try {
                 val reply = AiClient.generate(config, request, entry.key)
                 val wasCooling = entry.exhaustedUntil > now
-                val keyNote = "المفتاح رقم ${index + 1} (${entry.masked()})" +
-                    if (wasCooling) " — عادت الحصة" else ""
-                return "متصل مع النموذج: $model ✅ (${config.kind.label} — $keyNote) — الرد: " +
-                    reply.replace(Regex("\\s+"), " ").take(40)
+                val keyNote = Loc.t("المفتاح رقم ${index + 1} (${entry.masked()})", "Key ${index + 1} (${entry.masked()})") +
+                    if (wasCooling) Loc.t(" — عادت الحصة", " — quota is back") else ""
+                return Loc.t(
+                    "متصل مع النموذج: $model ✅ (${config.kind.label()} — $keyNote) — الرد: ",
+                    "Connected with model: $model ✅ (${config.kind.label()} — $keyNote) — reply: "
+                ) + reply.replace(Regex("\\s+"), " ").take(40)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AiException) {
                 if (e.rateLimited) {
                     onCooldown(isPrimary, index, System.currentTimeMillis() + COOLDOWN_RATE_MS)
-                } else if (e.code == 401 || e.code == 403 || e.message.contains("مفتاح API")) {
+                } else if (e.code == 401 || e.code == 403 || isAuthMessage(e.message)) {
                     onCooldown(isPrimary, index, System.currentTimeMillis() + COOLDOWN_AUTH_MS)
                 }
-                errors.add("المفتاح رقم ${index + 1}: ${e.message}")
+                errors.add(Loc.t("المفتاح رقم ${index + 1}: ${e.message}", "Key ${index + 1}: ${e.message}"))
             }
         }
-        return "فشل الاتصال مع النموذج: $model ❌ — " + errors.take(2).joinToString(" | ").take(300)
+        return Loc.t("فشل الاتصال مع النموذج: $model ❌ — ", "Connection failed with model: $model ❌ — ") +
+            errors.take(2).joinToString(" | ").take(300)
     }
 
     /** Fetches the live model list of one provider using its first usable key. */
@@ -175,10 +182,10 @@ class AiRouter(
     private fun missingConfigMessage(settings: AppSettings): String {
         val primary = settings.primary
         return when {
-            primary.activeKeys().isEmpty() -> "أضف مفتاح API للمزوّد الأساسي من الإعدادات أولاً."
+            primary.activeKeys().isEmpty() -> Loc.t("أضف مفتاح API للمزوّد الأساسي من الإعدادات أولاً.", "Add an API key for the primary provider in Settings first.")
             primary.kind == ProviderKind.OPENAI && primary.baseUrl.isBlank() ->
-                "أضف عنوان Base URL للمزوّد الأساسي من الإعدادات."
-            else -> "أكمل إعدادات المزوّد الأساسي (اسم الموديل) من الإعدادات."
+                Loc.t("أضف عنوان Base URL للمزوّد الأساسي من الإعدادات.", "Add the Base URL for the primary provider in Settings.")
+            else -> Loc.t("أكمل إعدادات المزوّد الأساسي (اسم الموديل) من الإعدادات.", "Complete the primary provider settings (model name) in Settings.")
         }
     }
 
@@ -187,6 +194,13 @@ class AiRouter(
         const val COOLDOWN_RATE_MS = 5 * 60 * 1000L
         /** Invalid/rejected key cooldown: 60 minutes. */
         const val COOLDOWN_AUTH_MS = 60 * 60 * 1000L
+
+        /** True when a [test] result reports a successful connection. */
+        fun testSucceeded(result: String): Boolean =
+            result.startsWith("متصل") || result.startsWith("Connected")
+
+        private fun isAuthMessage(message: String): Boolean =
+            message.contains("مفتاح API") || message.contains("أخ key", ignoreCase = true)
 
         fun mask(key: String): String = when {
             key.length <= 8 -> "••••"
