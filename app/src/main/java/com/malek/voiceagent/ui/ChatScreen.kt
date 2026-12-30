@@ -68,6 +68,8 @@ import com.malek.voiceagent.agent.AgentEngine
 import com.malek.voiceagent.ai.ImagePart
 import com.malek.voiceagent.core.AppSettings
 import com.malek.voiceagent.core.ChatMessage
+import com.malek.voiceagent.core.LocalAppLang
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.core.PendingApproval
 import com.malek.voiceagent.ui.theme.Border
 import com.malek.voiceagent.ui.theme.BubbleAgent
@@ -117,7 +119,7 @@ fun ChatScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) speech.startListening()
-        else speech.speechError.value = "إذن الميكروفون مطلوب لاستخدام الأوامر الصوتية."
+        else speech.speechError.value = Loc.t("إذن الميكروفون مطلوب لاستخدام الأوامر الصوتية.", "Microphone permission is required for voice commands.")
     }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -130,7 +132,7 @@ fun ChatScreen(
                     pendingImage.value = part
                     speech.speechError.value = null
                 } else {
-                    speech.speechError.value = "تعذر قراءة الصورة المختارة. جرّب صورة أخرى."
+                    speech.speechError.value = Loc.t("تعذر قراءة الصورة المختارة. جرّب صورة أخرى.", "Could not read the selected image. Try another one.")
                 }
             }
         }
@@ -199,7 +201,7 @@ fun ChatScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "المساعد الصوتي",
+                    text = tr("المساعد الصوتي", "Voice Assistant"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = TextMain
@@ -208,7 +210,8 @@ fun ChatScreen(
                     StatusDot(serviceConnected)
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (serviceConnected) "التحكم بالهاتف متصل" else "التحكم بالهاتف غير مفعّل",
+                        text = if (serviceConnected) tr("التحكم بالهاتف متصل", "Phone control connected")
+                        else tr("التحكم بالهاتف غير مفعّل", "Phone control off"),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (serviceConnected) TextDim else WarningYellow
                     )
@@ -224,7 +227,7 @@ fun ChatScreen(
                 )
             ) {
                 Text(
-                    text = if (settings.ttsMuted) "الصوت مكتوم" else "الصوت مفعّل",
+                    text = if (settings.ttsMuted) tr("الصوت مكتوم", "Sound muted") else tr("الصوت مفعّل", "Sound on"),
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -232,7 +235,10 @@ fun ChatScreen(
 
         if (!serviceConnected) {
             Banner(
-                text = "خدمة إمكانية الوصول غير مفعّلة. اضغط هنا لفتح دليل الصلاحيات.",
+                text = tr(
+                    "خدمة إمكانية الوصول غير مفعّلة. اضغط هنا لفتح دليل الصلاحيات.",
+                    "Accessibility service is off. Tap here to open the permissions guide."
+                ),
                 background = Color(0xFF2A2213),
                 textColor = WarningYellow,
                 onClick = onOpenGuide
@@ -240,7 +246,10 @@ fun ChatScreen(
         }
         if (!ttsAvailable) {
             Banner(
-                text = "قارئ النصوص (TTS) بالعربية أو الإنجليزية غير متوفر على هذا الجهاز. الردود ستظهر نصياً فقط.",
+                text = tr(
+                    "قارئ النصوص (TTS) بالعربية أو الإنجليزية غير متوفر على هذا الجهاز. الردود ستظهر نصياً فقط.",
+                    "Text-to-speech (Arabic or English) is not available on this device. Replies will be shown as text only."
+                ),
                 background = SurfaceBg,
                 textColor = TextDim
             )
@@ -309,13 +318,13 @@ fun ChatScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "صورة مرفقة — اكتب سؤالك أو تحدّث ثم أرسل",
+                    text = tr("صورة مرفقة — اكتب سؤالك أو تحدّث ثم أرسل", "Image attached — type or speak your question, then send"),
                     color = PrimaryGreen,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { pendingImage.value = null }) {
-                    Text("إزالة", color = PrimaryGreen)
+                    Text(tr("إزالة", "Remove"), color = PrimaryGreen)
                 }
             }
         }
@@ -329,14 +338,14 @@ fun ChatScreen(
         ) {
             QuickAction(
                 iconRes = R.drawable.ic_image,
-                label = "صورة",
+                label = tr("صورة", "Image"),
                 enabled = !busy && !listening,
                 modifier = Modifier.weight(1f),
                 onClick = { pickImage() }
             )
             QuickAction(
                 iconRes = R.drawable.ic_camera,
-                label = "الكاميرا المباشرة",
+                label = tr("الكاميرا المباشرة", "Live camera"),
                 enabled = !busy && !listening,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -346,7 +355,7 @@ fun ChatScreen(
             )
             QuickAction(
                 iconRes = R.drawable.ic_eye,
-                label = "رؤية الشاشة",
+                label = tr("رؤية الشاشة", "See screen"),
                 enabled = !busy && !listening,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -371,9 +380,9 @@ fun ChatScreen(
                 placeholder = {
                     Text(
                         text = when {
-                            listening -> "أتسمّع..."
-                            attached != null -> "اكتب سؤالك عن الصورة..."
-                            else -> "اكتب أمراً أو استخدم الميكروفون"
+                            listening -> tr("أتسمّع...", "Listening…")
+                            attached != null -> tr("اكتب سؤالك عن الصورة...", "Ask about the image…")
+                            else -> tr("اكتب أمراً أو استخدم الميكروفون", "Type a command or use the microphone")
                         },
                         color = TextDim,
                         style = MaterialTheme.typography.bodyMedium
@@ -403,7 +412,7 @@ fun ChatScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "إرسال",
+                        contentDescription = tr("إرسال", "Send"),
                         tint = if (busy) TextDim else PrimaryGreen
                     )
                 }
@@ -430,14 +439,14 @@ fun ChatScreen(
                 if (listening) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "إيقاف الاستماع",
+                        contentDescription = tr("إيقاف الاستماع", "Stop listening"),
                         tint = micTint,
                         modifier = Modifier.size(26.dp)
                     )
                 } else {
                     Icon(
                         painter = painterResource(R.drawable.ic_mic),
-                        contentDescription = "الميكروفون",
+                        contentDescription = tr("الميكروفون", "Microphone"),
                         tint = micTint,
                         modifier = Modifier.size(26.dp)
                     )
@@ -525,20 +534,29 @@ private fun EmptyChat(enabled: Boolean, onExample: (String) -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "كيف أساعدك؟",
+            text = tr("كيف أساعدك؟", "How can I help?"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = TextMain
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "تحدّث بالأمر أو اكتبه، وأرفق صورة أو شغّل الكاميرا المباشرة أو رؤية الشاشة.",
+            text = tr(
+                "تحدّث بالأمر أو اكتبه، وأرفق صورة أو شغّل الكاميرا المباشرة أو رؤية الشاشة.",
+                "Speak or type a command, attach an image, or use the live camera or screen vision."
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = TextDim,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(14.dp))
-        val examples = listOf(
+        val examples = if (LocalAppLang.current == "en") listOf(
+            "Open WhatsApp and send Ahmed: I am on my way",
+            "Turn on the flashlight",
+            "Open YouTube and search for morning adhkar",
+            "Go to the home screen",
+            "Turn off Wi-Fi"
+        ) else listOf(
             "افتح واتساب وأرسل لأحمد: أنا في الطريق",
             "شغّل الكشاف",
             "افتح يوتيوب وابحث عن أذكار الصباح",
@@ -601,7 +619,7 @@ private fun MessageBubble(msg: ChatMessage) {
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = if (isUser) "أنت" else "المساعد",
+                text = if (isUser) tr("أنت", "You") else tr("المساعد", "Assistant"),
                 color = TextDim,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -632,7 +650,7 @@ private fun ApprovalCard(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "تأكيد مطلوب: ${approval.title}",
+                text = tr("تأكيد مطلوب: ${approval.title}", "Confirmation needed: ${approval.title}"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = WarningYellow
@@ -647,7 +665,7 @@ private fun ApprovalCard(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "العملية: ${approval.actionLabel}",
+            text = tr("العملية: ${approval.actionLabel}", "Action: ${approval.actionLabel}"),
             style = MaterialTheme.typography.labelMedium,
             color = TextDim
         )
@@ -665,7 +683,7 @@ private fun ApprovalCard(
                     contentColor = PrimaryDark
                 )
             ) {
-                Text("السماح", fontWeight = FontWeight.Bold)
+                Text(tr("السماح", "Allow"), fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onReject,
@@ -674,7 +692,7 @@ private fun ApprovalCard(
                 border = BorderStroke(1.dp, Border),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TextMain)
             ) {
-                Text("رفض")
+                Text(tr("رفض", "Reject"))
             }
         }
     }
@@ -695,7 +713,7 @@ private fun StatusRow(status: String, onStop: () -> Unit) {
             strokeWidth = 2.dp
         )
         Text(
-            text = status.ifBlank { "جارٍ العمل..." },
+            text = status.ifBlank { tr("جارٍ العمل...", "Working…") },
             modifier = Modifier.weight(1f),
             color = TextDim,
             style = MaterialTheme.typography.bodySmall
@@ -704,7 +722,7 @@ private fun StatusRow(status: String, onStop: () -> Unit) {
             onClick = onStop,
             colors = ButtonDefaults.textButtonColors(contentColor = DangerRed)
         ) {
-            Text("إيقاف")
+            Text(tr("إيقاف", "Stop"))
         }
     }
 }
