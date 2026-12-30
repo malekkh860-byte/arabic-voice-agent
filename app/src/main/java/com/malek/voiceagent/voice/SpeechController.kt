@@ -9,6 +9,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import com.malek.voiceagent.core.Loc
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
 
@@ -174,7 +175,7 @@ class SpeechController(context: Context) {
             if (text.isNotEmpty()) {
                 onResult?.invoke(text)
             } else if (!cancelledByUser) {
-                speechError.value = "لم أفهم الكلام، أعد المحاولة."
+                speechError.value = Loc.t("لم أفهم الكلام، أعد المحاولة.", "I did not understand the speech. Try again.")
             }
             cancelledByUser = false
         }
@@ -189,7 +190,7 @@ class SpeechController(context: Context) {
 
     fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
-            speechError.value = "خدمة التعرّف على الكلام غير متاحة على هذا الجهاز. ثبّت تطبيق Google من متجر Play."
+            speechError.value = Loc.t("خدمة التعرّف على الكلام غير متاحة على هذا الجهاز. ثبّت تطبيق Google من متجر Play.", "Speech recognition is not available on this device. Install the Google app from Play Store.")
             return
         }
         // Only one recognizer may use the microphone: pause the wake word
@@ -209,10 +210,14 @@ class SpeechController(context: Context) {
         cancelledByUser = false
         releaseRecognizer()
         val id = ++sessionId
+        // The app language picks the main recognition language. Both Arabic and
+        // English stay allowed, so commands work in either language at any time.
+        val primary = if (Loc.isEnglish) "en-US" else "ar-SA"
+        val secondary = if (Loc.isEnglish) "ar-SA" else "en-US"
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, primary)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, primary)
             if (!simpleIntent) {
                 // Ask the recognizer to switch between Arabic and English in one
                 // session. Recognizers that do not support it ignore or reject
@@ -220,12 +225,12 @@ class SpeechController(context: Context) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, true)
                 putStringArrayListExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,
-                    arrayListOf("ar-SA", "en-US")
+                    arrayListOf(primary, secondary)
                 )
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                 putStringArrayListExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,
-                    arrayListOf("ar-SA", "en-US")
+                    arrayListOf(primary, secondary)
                 )
             }
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -237,7 +242,8 @@ class SpeechController(context: Context) {
                 recognizer = it
             }
         } catch (e: Exception) {
-            speechError.value = "تعذر تشغيل الميكروفون: ${e.message ?: "خطأ غير معروف"}"
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            speechError.value = Loc.t("تعذر تشغيل الميكروفون: $why", "Could not start the microphone: $why")
             return
         }
         try {
@@ -246,7 +252,8 @@ class SpeechController(context: Context) {
         } catch (e: Exception) {
             isListening.value = false
             releaseRecognizer()
-            speechError.value = "تعذر بدء الاستماع: ${e.message ?: "خطأ غير معروف"}"
+            val why = e.message ?: Loc.t("خطأ غير معروف", "unknown error")
+            speechError.value = Loc.t("تعذر بدء الاستماع: $why", "Could not start listening: $why")
         }
     }
 
@@ -284,21 +291,21 @@ class SpeechController(context: Context) {
 
     private fun errorMessage(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_AUDIO ->
-            "مشكلة في الميكروفون. تحقق من عدم استخدامه من تطبيق آخر."
-        SpeechRecognizer.ERROR_CLIENT -> "توقف الاستماع. اضغط على الميكروفون مرة أخرى."
+            Loc.t("مشكلة في الميكروفون. تحقق من عدم استخدامه من تطبيق آخر.", "Microphone problem. Check that no other app is using it.")
+        SpeechRecognizer.ERROR_CLIENT -> Loc.t("توقف الاستماع. اضغط على الميكروفون مرة أخرى.", "Listening stopped. Tap the microphone again.")
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-            "إذن الميكروفون مطلوب. امنحه من تبويب «الصلاحيات»."
+            Loc.t("إذن الميكروفون مطلوب. امنحه من تبويب «الصلاحيات».", "Microphone permission is required. Grant it from the Permissions tab.")
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-            "خدمة التعرّف على الكلام تحتاج اتصالاً بالإنترنت."
-        SpeechRecognizer.ERROR_NO_MATCH -> "لم أفهم الكلام، أعد المحاولة."
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "المستمع مشغول، انتظر لحظة ثم أعد المحاولة."
-        SpeechRecognizer.ERROR_SERVER -> "خطأ في خدمة التعرّف على الكلام. أعد المحاولة."
-        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "لم أسمع أي كلام. اضغط على الميكروفون وتحدّث."
+            Loc.t("خدمة التعرّف على الكلام تحتاج اتصالاً بالإنترنت.", "Speech recognition needs an internet connection.")
+        SpeechRecognizer.ERROR_NO_MATCH -> Loc.t("لم أفهم الكلام، أعد المحاولة.", "I did not understand the speech. Try again.")
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> Loc.t("المستمع مشغول، انتظر لحظة ثم أعد المحاولة.", "The listener is busy. Wait a moment and try again.")
+        SpeechRecognizer.ERROR_SERVER -> Loc.t("خطأ في خدمة التعرّف على الكلام. أعد المحاولة.", "Speech recognition service error. Try again.")
+        SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Loc.t("لم أسمع أي كلام. اضغط على الميكروفون وتحدّث.", "I did not hear any speech. Tap the microphone and talk.")
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ->
-            "لغة التعرّف على الكلام (العربية أو الإنجليزية) غير مدعومة على هذا الجهاز."
+            Loc.t("لغة التعرّف على الكلام (العربية أو الإنجليزية) غير مدعومة على هذا الجهاز.", "Speech recognition language (Arabic or English) is not supported on this device.")
         SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-            "خدمة التعرّف على الكلام غير متاحة. ثبّت تطبيق Google من متجر Play."
-        else -> "تعذر التعرّف على الكلام (رمز $error)."
+            Loc.t("خدمة التعرّف على الكلام غير متاحة. ثبّت تطبيق Google من متجر Play.", "Speech recognition is not available. Install the Google app from Play Store.")
+        else -> Loc.t("تعذر التعرّف على الكلام (رمز $error).", "Speech recognition failed (code $error).")
     }
 
     companion object {
