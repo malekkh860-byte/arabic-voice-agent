@@ -19,6 +19,7 @@ import com.malek.voiceagent.agent.DeviceControls
 import com.malek.voiceagent.agent.Safety
 import com.malek.voiceagent.agent.ScreenSnapshot
 import com.malek.voiceagent.agent.UiElement
+import com.malek.voiceagent.core.Loc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -69,7 +70,7 @@ class AgentAccessibilityService : AccessibilityService() {
             return ScreenSnapshot(
                 packageName = "", elements = emptyList(), fingerprint = "none", blocked = false,
                 blockedReason = null, isKeyboard = false, hasPasswordField = false,
-                summary = "لا توجد شاشة نشطة حالياً."
+                summary = Loc.t("لا توجد شاشة نشطة حالياً.", "There is no active screen now.")
             )
         }
         val pkg = root.packageName?.toString().orEmpty()
@@ -78,7 +79,7 @@ class AgentAccessibilityService : AccessibilityService() {
             return ScreenSnapshot(
                 packageName = pkg, elements = emptyList(), fingerprint = "keyboard", blocked = false,
                 blockedReason = null, isKeyboard = true, hasPasswordField = false,
-                summary = "لوحة المفاتيح مفتوحة ولا تظهر عناصر التطبيق. اضغط press_back لإغلاقها ثم أعد قراءة الشاشة."
+                summary = Loc.t("لوحة المفاتيح مفتوحة ولا تظهر عناصر التطبيق. اضغط press_back لإغلاقها ثم أعد قراءة الشاشة.", "The keyboard is open and no app elements are shown. Use press_back to close it, then read the screen again.")
             )
         }
 
@@ -90,8 +91,8 @@ class AgentAccessibilityService : AccessibilityService() {
         val isLockScreen = pkg == "com.android.systemui" && hasPassword
         val blocked = sensitive || isLockScreen
         val reason = when {
-            sensitive -> "تطبيق مالي أو دفع"
-            isLockScreen -> "شاشة قفل"
+            sensitive -> Loc.t("تطبيق مالي أو دفع", "financial or payment app")
+            isLockScreen -> Loc.t("شاشة قفل", "lock screen")
             else -> null
         }
 
@@ -105,8 +106,10 @@ class AgentAccessibilityService : AccessibilityService() {
         val fingerprint = Integer.toHexString(fingerprintSource.hashCode()) + ":" + elements.size
 
         val summary = if (blocked) {
-            "⚠️ شاشة محمية ($reason): لا يمكن قراءة محتواها ولا تنفيذ إجراءات عليها. " +
-                "المتاح فقط: press_back أو press_home للخروج."
+            Loc.t(
+                "⚠️ شاشة محمية ($reason): لا يمكن قراءة محتواها ولا تنفيذ إجراءات عليها. المتاح فقط: press_back أو press_home للخروج.",
+                "⚠️ Protected screen ($reason): its content cannot be read and no actions can run on it. Only press_back or press_home are allowed to leave."
+            )
         } else {
             buildSummary(pkg, elements)
         }
@@ -148,14 +151,14 @@ class AgentAccessibilityService : AccessibilityService() {
             ""
         }
         val sb = StringBuilder()
-        sb.append("التطبيق: ").append(pkg)
+        sb.append(Loc.t("التطبيق: ", "App: ")).append(pkg)
         if (label.isNotBlank()) sb.append(" (").append(label).append(')')
         sb.append('\n')
         if (elements.isEmpty()) {
-            sb.append("(لا توجد عناصر ظاهرة على الشاشة)")
+            sb.append(Loc.t("(لا توجد عناصر ظاهرة على الشاشة)", "(No visible elements on the screen)"))
             return sb.toString()
         }
-        sb.append("العناصر (").append(elements.size).append("):\n")
+        sb.append(Loc.t("العناصر (", "Elements (")).append(elements.size).append("):\n")
         elements.forEach { sb.append(it.describe()).append('\n') }
         return sb.toString().trimEnd()
     }
@@ -292,33 +295,37 @@ class AgentAccessibilityService : AccessibilityService() {
                 "scroll" -> doScroll(action)
                 "open_app" -> {
                     val pkg = action.packageName?.trim().orEmpty()
-                    if (pkg.isBlank()) ActionResult(false, "لم يتم تحديد اسم الحزمة (packageName).")
+                    if (pkg.isBlank()) ActionResult(false, Loc.t("لم يتم تحديد اسم الحزمة (packageName).", "No package name (packageName) was given."))
                     else DeviceControls.openApp(this, pkg)
                 }
-                "press_back" -> global(GLOBAL_ACTION_BACK, "تم الضغط على زر الرجوع.")
-                "press_home" -> global(GLOBAL_ACTION_HOME, "تم الانتقال إلى الشاشة الرئيسية.")
+                "press_back" -> global(GLOBAL_ACTION_BACK, Loc.t("تم الضغط على زر الرجوع.", "Pressed back."))
+                "press_home" -> global(GLOBAL_ACTION_HOME, Loc.t("تم الانتقال إلى الشاشة الرئيسية.", "Went to the home screen."))
                 "toggle_setting" ->
                     DeviceControls.toggleSetting(this, AgentProtocol.normalizeSettingName(action.name))
                 else -> ActionResult(
                     false,
-                    "عملية غير مدعومة: ${action.type}. المدعوم: ${AgentProtocol.ALLOWED_TYPES.joinToString(", ")}"
+                    Loc.t(
+                        "عملية غير مدعومة: ${action.type}. المدعوم: ${AgentProtocol.ALLOWED_TYPES.joinToString(", ")}",
+                        "Unsupported action: ${action.type}. Supported: ${AgentProtocol.ALLOWED_TYPES.joinToString(", ")}"
+                    )
                 )
             }
         } catch (e: Exception) {
-            ActionResult(false, "خطأ أثناء التنفيذ: ${e.message ?: e.javaClass.simpleName}")
+            val why = e.message ?: e.javaClass.simpleName
+            ActionResult(false, Loc.t("خطأ أثناء التنفيذ: $why", "Error while running: $why"))
         }
     }
 
     private fun doTap(action: Action): ActionResult {
-        val id = action.elementId ?: return ActionResult(false, "لم يتم تحديد رقم العنصر (elementId).")
+        val id = action.elementId ?: return ActionResult(false, Loc.t("لم يتم تحديد رقم العنصر (elementId).", "No element number (elementId) was given."))
         val snap = capture()
-        if (snap.blocked) return ActionResult(false, "الشاشة محمية ولا يمكن التفاعل معها.")
+        if (snap.blocked) return ActionResult(false, Loc.t("الشاشة محمية ولا يمكن التفاعل معها.", "The screen is protected and cannot be used."))
         val el = snap.elements.firstOrNull { it.index == id }
-            ?: return ActionResult(false, "العنصر #$id غير موجود في الشجرة الحالية. اختر رقماً من الشجرة الجديدة.")
+            ?: return ActionResult(false, Loc.t("العنصر #$id غير موجود في الشجرة الحالية. اختر رقماً من الشجرة الجديدة.", "Element #$id is not in the current tree. Pick a number from the new tree."))
         if (el.bounds.width() <= 0 || el.bounds.height() <= 0) {
-            return ActionResult(false, "العنصر #$id غير مرئي.")
+            return ActionResult(false, Loc.t("العنصر #$id غير مرئي.", "Element #$id is not visible."))
         }
-        if (el.password) return ActionResult(false, "لا يمكن النقر على حقل كلمة مرور.")
+        if (el.password) return ActionResult(false, Loc.t("لا يمكن النقر على حقل كلمة مرور.", "A password field cannot be tapped."))
 
         var target: AccessibilityNodeInfo = el.node
         var hops = 0
@@ -327,21 +334,21 @@ class AgentAccessibilityService : AccessibilityService() {
             hops++
         }
         val clicked = target.isClickable && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        if (clicked) return ActionResult(true, "تم النقر على العنصر #$id (${el.labelForLog()}).")
+        if (clicked) return ActionResult(true, Loc.t("تم النقر على العنصر #$id (${el.labelForLog()}).", "Tapped element #$id (${el.labelForLog()})."))
         return if (tapGesture(el.bounds.exactCenterX(), el.bounds.exactCenterY())) {
-            ActionResult(true, "تم النقر على العنصر #$id (${el.labelForLog()}).")
+            ActionResult(true, Loc.t("تم النقر على العنصر #$id (${el.labelForLog()}).", "Tapped element #$id (${el.labelForLog()})."))
         } else {
-            ActionResult(false, "فشل النقر على العنصر #$id.")
+            ActionResult(false, Loc.t("فشل النقر على العنصر #$id.", "Failed to tap element #$id."))
         }
     }
 
     private fun doType(action: Action): ActionResult {
-        val id = action.elementId ?: return ActionResult(false, "لم يتم تحديد رقم العنصر (elementId).")
-        val text = action.text ?: return ActionResult(false, "لم يتم تحديد النص المطلوب كتابته (text).")
+        val id = action.elementId ?: return ActionResult(false, Loc.t("لم يتم تحديد رقم العنصر (elementId).", "No element number (elementId) was given."))
+        val text = action.text ?: return ActionResult(false, Loc.t("لم يتم تحديد النص المطلوب كتابته (text).", "No text to type (text) was given."))
         val snap = capture()
-        if (snap.blocked) return ActionResult(false, "الشاشة محمية ولا يمكن التفاعل معها.")
+        if (snap.blocked) return ActionResult(false, Loc.t("الشاشة محمية ولا يمكن التفاعل معها.", "The screen is protected and cannot be used."))
         val el = snap.elements.firstOrNull { it.index == id }
-            ?: return ActionResult(false, "العنصر #$id غير موجود في الشجرة الحالية. اختر رقماً من الشجرة الجديدة.")
+            ?: return ActionResult(false, Loc.t("العنصر #$id غير موجود في الشجرة الحالية. اختر رقماً من الشجرة الجديدة.", "Element #$id is not in the current tree. Pick a number from the new tree."))
 
         var target: AccessibilityNodeInfo = el.node
         var hops = 0
@@ -350,26 +357,26 @@ class AgentAccessibilityService : AccessibilityService() {
             hops++
         }
         if (target.isPassword || el.password) {
-            return ActionResult(false, "لا يمكن الكتابة في حقل كلمة مرور. اطلب من المستخدم كتابتها بنفسه.")
+            return ActionResult(false, Loc.t("لا يمكن الكتابة في حقل كلمة مرور. اطلب من المستخدم كتابتها بنفسه.", "Cannot type into a password field. Ask the user to type it by hand."))
         }
         if (!target.isEditable) {
-            return ActionResult(false, "العنصر #$id ليس حقل إدخال.")
+            return ActionResult(false, Loc.t("العنصر #$id ليس حقل إدخال.", "Element #$id is not a text field."))
         }
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }
         val ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        return if (ok) ActionResult(true, "تمت كتابة النص في العنصر #$id.")
-        else ActionResult(false, "فشلت الكتابة في العنصر #$id.")
+        return if (ok) ActionResult(true, Loc.t("تمت كتابة النص في العنصر #$id.", "Typed the text into element #$id."))
+        else ActionResult(false, Loc.t("فشلت الكتابة في العنصر #$id.", "Failed to type into element #$id."))
     }
 
     private fun doScroll(action: Action): ActionResult {
         val dir = action.direction?.trim()?.lowercase()
         if (dir != "up" && dir != "down" && dir != "left" && dir != "right") {
-            return ActionResult(false, "اتجاه التمرير غير صالح. استخدم: up أو down أو left أو right.")
+            return ActionResult(false, Loc.t("اتجاه التمرير غير صالح. استخدم: up أو down أو left أو right.", "Invalid scroll direction. Use: up, down, left or right."))
         }
         val snap = capture()
-        if (snap.blocked) return ActionResult(false, "الشاشة محمية ولا يمكن التفاعل معها.")
+        if (snap.blocked) return ActionResult(false, Loc.t("الشاشة محمية ولا يمكن التفاعل معها.", "The screen is protected and cannot be used."))
 
         val scrollable = snap.elements
             .filter { it.scrollable && it.bounds.width() > 0 && it.bounds.height() > 0 }
@@ -379,7 +386,7 @@ class AgentAccessibilityService : AccessibilityService() {
             val nodeAction = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
             else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
             if (scrollable.node.performAction(nodeAction)) {
-                return ActionResult(true, "تم التمرير $dir.")
+                return ActionResult(true, Loc.t("تم التمرير $dir.", "Scrolled $dir."))
             }
         }
         // Fallback: a swipe gesture in the middle of the screen.
@@ -393,15 +400,15 @@ class AgentAccessibilityService : AccessibilityService() {
             else -> floatArrayOf(w * 0.20f, h * 0.5f, w * 0.80f, h * 0.5f)
         }
         return if (swipeGesture(coords[0], coords[1], coords[2], coords[3])) {
-            ActionResult(true, "تم التمرير $dir.")
+            ActionResult(true, Loc.t("تم التمرير $dir.", "Scrolled $dir."))
         } else {
-            ActionResult(false, "تعذر التمرير $dir.")
+            ActionResult(false, Loc.t("تعذر التمرير $dir.", "Could not scroll $dir."))
         }
     }
 
     private fun global(action: Int, okMessage: String): ActionResult {
         return if (performGlobalAction(action)) ActionResult(true, okMessage)
-        else ActionResult(false, "تعذر تنفيذ الإجراء العام.")
+        else ActionResult(false, Loc.t("تعذر تنفيذ الإجراء العام.", "Could not run the global action."))
     }
 
     private fun tapGesture(x: Float, y: Float): Boolean {
