@@ -12,8 +12,23 @@ android {
         applicationId = "com.malek.voiceagent"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.2"
+        versionCode = 7
+        versionName = "1.3.3"
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank() && File(keystorePath).exists()) {
+                storeFile = File(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            } else {
+                // Fallback to the debug key for local builds without a keystore.
+                initWith(signingConfigs.getByName("debug"))
+            }
+        }
     }
 
     buildTypes {
@@ -22,15 +37,15 @@ android {
         }
         release {
             // The release build is shrunk with R8 to keep the APK small.
-            // It is signed with the debug key so it can be installed without
-            // setting up your own keystore. Replace it if you publish the app.
+            // It is signed with a stable keystore in CI (KEYSTORE_* secrets),
+            // or with the debug key for local builds.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
