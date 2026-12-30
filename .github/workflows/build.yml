@@ -76,6 +76,24 @@ jobs:
             - افتح تطبيق **الأمان** ← الإعدادات ← أوقف «فحص التطبيقات» / «الفحص قبل التثبيت».
             - الإعدادات ← الخصوصية ← أوقف «إرسال تقارير الأمان» إن وُجد الخيار.
             - إن لم يظهر زر التثبيت، انقل الملف إلى الهاتف عبر USB أو مدير ملفات مثل ZArchiver وثبّته من هناك.
+
+            #### English: install app-release.apk and bypass Play Protect
+
+            Some phones (especially Xiaomi / MIUI) stop Play Protect from installing the app because it asks for sensitive permissions: Accessibility, microphone and notifications.
+
+            1. Download `app-release.apk` from this page.
+            2. Allow installs from unknown apps: Settings → Apps → Special access → **Install unknown apps** → your browser → Allow.
+            3. Turn off Play Protect scanning for now: Play Store → profile → **Play Protect** → gear → turn off "Scan apps with Play Protect" (and Advanced Protection if on).
+            4. Install the file. If Chrome blocks the download: Chrome → Downloads → the file → **Keep**.
+            5. Turn Play Protect scanning back on after the install.
+
+            **Xiaomi (MIUI):** Security app → Settings → turn off "Scan apps" / "Scan before install". Settings → Privacy → turn off "Send security reports" if shown.
+
+            ### المساعد الرقمي الافتراضي / Default digital assistant
+
+            الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← المساعد الرقمي ← «المساعد الصوتي — Arabic Voice Agent». بعدها اضغط مطولاً على زر الرئيسية ليبدأ الاستماع فوراً (عربي أو إنجليزي).
+
+            Settings → Apps → Default apps → Digital assistant app → "المساعد الصوتي — Arabic Voice Agent". Then long-press the home button to start listening right away (Arabic or English).
           make_latest: true
           files: |
             app/build/outputs/apk/release/app-release.apk

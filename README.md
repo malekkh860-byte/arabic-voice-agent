@@ -2,12 +2,12 @@
 
 **Made by Malek khallouf**
 
-مساعد صوتي عربي خفيف لأندرويد يتحكم بهاتفك عبر الأوامر الصوتية: يفتح التطبيقات، ينقر، يكتب، يمرّر، يرجع، يبدّل بعض الإعدادات، **يرى الصور والكاميرا المباشرة والشاشة**، **ويستمع لكلمة التنبيه «hey Malek»**، ويشرح كل خطوة بصوت عربي. يعمل بالكامل على الهاتف: **بدون روت، بدون حاسوب، وبدون ADB**.
+مساعد صوتي عربي خفيف لأندرويد يتحكم بهاتفك عبر الأوامر الصوتية: يفتح التطبيقات، ينقر، يكتب، يمرّر، يرجع، يبدّل بعض الإعدادات، **يرى الصور والكاميرا المباشرة والشاشة**، **ويستمع لكلمة التنبيه «hey Malek»**، يفهم الأوامر بالعربية والإنجليزية، ويشرح كل خطوة بصوت عربي أو إنجليزي. يعمل بالكامل على الهاتف: **بدون روت، بدون حاسوب، وبدون ADB**.
 
 - الإصدار الأدنى: Android 10 (API 29) — ويعمل حتى أحدث إصدارات أندرويد.
 - مُحسَّن للهواتف المتوسطة (مثل MediaTek Helio G80، رام 4–6 GB، MIUI / Android 12).
 - واجهة عربية كاملة من اليمين إلى اليسار، ثيم داكن خفيف.
-- مفتوح المصدر برخصة MIT. الإصدار الحالي: 1.2.0.
+- مفتوح المصدر برخصة MIT. الإصدار الحالي: 1.3.0.
 
 ---
 
@@ -39,6 +39,18 @@
 - الإعدادات ← الخصوصية ← أوقف «إرسال تقارير الأمان» إن وُجد الخيار.
 - إن لم يظهر زر التثبيت، انقل الملف إلى الهاتف عبر USB أو مدير ملفات مثل ZArchiver وثبّته من هناك.
 
+#### English: install app-release.apk and bypass Play Protect
+
+Some phones (especially Xiaomi / MIUI) stop Play Protect from installing the app because it asks for sensitive permissions: Accessibility, microphone and notifications. This does not mean the app is harmful.
+
+1. Download `app-release.apk` from the link above.
+2. Allow installs from unknown apps: Settings → Apps → Special access → **Install unknown apps** → your browser → Allow.
+3. Turn off Play Protect scanning for now: Play Store → your profile → **Play Protect** → gear icon → turn off "Scan apps with Play Protect". Also turn off Advanced Protection if it is on.
+4. Install the file. If Chrome blocks the download: Chrome → Downloads → the file → **Keep**.
+5. Turn Play Protect scanning back on after the install.
+
+**Xiaomi (MIUI):** Security app → Settings → turn off "Scan apps" / "Scan before install". Settings → Privacy → turn off "Send security reports" if shown. If the install button does not appear, move the file with USB or a file manager such as ZArchiver and install it from there.
+
 ---
 
 ## المزايا
@@ -46,7 +58,8 @@
 1. **واجهة عربية RTL كاملة** بأربعة تبويبات: المحادثة، السجل، الصلاحيات، الإعدادات.
 2. **التفاعل الصوتي أولاً**
    - زر ميكروفون يستخدم `SpeechRecognizer` المدمج في أندرويد مع دعم العربية (`ar-SA`)، مع إمكانية الكتابة النصية أيضاً.
-   - ردود منطوقة عبر `TextToSpeech` بالعربية، مع زر كتم/إيقاف فوري.
+   - يفهم الأوامر بالعربية والإنجليزية في نفس الجلسة (`ar-SA` + `en-US`)، ويرد بنفس لغة المستخدم.
+   - ردود منطوقة عبر `TextToSpeech` بالعربية أو الإنجليزية حسب لغة الرد، مع زر كتم/إيقاف فوري.
 3. **التحكم الكامل بالهاتف عبر `AccessibilityService`**
    - قراءة الشاشة الحالية كشجرة مرقّمة مضغوطة: الرقم، النوع، النص، حدود العنصر القابل للنقر.
    - العمليات: `tap(elementId)`، `type_text(elementId, text)`، `scroll(direction)`، `open_app(packageName)`، `press_back()`، `press_home()`، `toggle_setting(name)`.
@@ -73,6 +86,10 @@
    - عند سماع العبارة يبدأ المساعد الاستماع للعربية فوراً، ثم يرسل الأمر للنموذج ويُنطق الرد.
    - إذا احتاج الأمر موافقتك (عملية حساسة) سيقول ذلك ويطلب منك فتح التطبيق للموافقة.
    - **حدود مهمة**: هذا ليس بديلاً عن Google Assistant. أندرويد لا يسمح لتطبيق عادي بأن يكون المساعد الافتراضي للنظام، لذلك كلمة التنبيه لا تعمل على شاشة القفل، وتتوقف إذا أوقف النظام الخدمة، وتستهلك بعض البطارية.
+10. **المساعد الرقمي الافتراضي (اختياري)**
+   - يظهر التطبيق باسم «المساعد الصوتي — Arabic Voice Agent» في شاشة **Default digital assistant app**.
+   - الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← **المساعد الرقمي** ← اختر «المساعد الصوتي — Arabic Voice Agent».
+   - بعد ذلك اضغط مطولاً على زر الرئيسية (أو زر الطاقة) ليبدأ التطبيق الاستماع فوراً؛ قل أمرك بالعربية أو الإنجليزية وسيتحكم بالهاتف. إذا احتاج الأمر موافقتك تظهر بطاقة التأكيد داخل التطبيق.
 
 ---
 
