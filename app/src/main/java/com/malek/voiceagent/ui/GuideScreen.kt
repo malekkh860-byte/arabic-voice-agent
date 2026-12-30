@@ -79,7 +79,7 @@ fun GuideScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("الصلاحيات والاستقرار", "خطوات بسيطة ليعمل المساعد على MIUI وبقية الأجهزة")
+        ScreenHeader(tr("الصلاحيات والاستقرار", "Permissions and stability"), tr("خطوات بسيطة ليعمل المساعد على MIUI وبقية الأجهزة", "Simple steps so the assistant works on MIUI and other phones"))
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -90,63 +90,94 @@ fun GuideScreen() {
             val accessibilityOn = connected || accessibilityEnabled
             GuideCard(
                 index = "1",
-                title = "خدمة إمكانية الوصول",
+                title = tr("خدمة إمكانية الوصول", "Accessibility service"),
                 status = if (accessibilityOn) {
-                    if (connected) "مفعّلة ومتصلة" else "مفعّلة — أعد فتح التطبيق"
+                    if (connected) tr("مفعّلة ومتصلة", "On and connected") else tr("مفعّلة — أعد فتح التطبيق", "On — reopen the app")
                 } else {
-                    "غير مفعّلة"
+                    tr("غير مفعّلة", "Off")
                 },
                 statusOk = accessibilityOn,
-                description = "تمنح المساعد القدرة على قراءة الشاشة والنقر والكتابة والتمرير. بدونها لن ينفّذ أي أمر على الهاتف.",
-                steps = "الإعدادات ← الإعدادات الإضافية ← إمكانية الوصول ← التطبيقات المثبتة ← المساعد الصوتي ← تشغيل.\nعلى MIUI/HyperOS: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة.",
+                description = tr(
+                    "تمنح المساعد القدرة على قراءة الشاشة والنقر والكتابة والتمرير. بدونها لن ينفّذ أي أمر على الهاتف.",
+                    "Lets the assistant read the screen and tap, type and scroll. Without it, no command runs on the phone."
+                ),
+                steps = tr(
+                    "الإعدادات ← الإعدادات الإضافية ← إمكانية الوصول ← التطبيقات المثبتة ← المساعد الصوتي ← تشغيل.\nعلى MIUI/HyperOS: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة.",
+                    "Settings → Additional settings → Accessibility → Installed apps → Voice Assistant → Turn on.\nOn MIUI/HyperOS: Settings → Accessibility → Installed apps."
+                ),
                 done = accessibilityOn,
-                buttonText = "فتح إعدادات إمكانية الوصول",
+                buttonText = tr("فتح إعدادات إمكانية الوصول", "Open accessibility settings"),
                 onAction = { DeviceControls.openAccessibilitySettings(context) }
             )
 
             GuideCard(
                 index = "2",
-                title = "إذن الميكروفون",
-                status = if (micGranted) "ممنوح" else "غير ممنوح",
+                title = tr("إذن الميكروفون", "Microphone permission"),
+                status = if (micGranted) tr("ممنوح", "Granted") else tr("غير ممنوح", "Not granted"),
                 statusOk = micGranted,
-                description = "يستخدمه المساعد لتحويل أوامرك الصوتية العربية إلى نص عبر خدمة التعرّف على الكلام في الجهاز.",
-                steps = "عند الضغط على الزر اختر «أثناء استخدام التطبيق» ثم «السماح».",
+                description = tr(
+                    "يستخدمه المساعد لتحويل أوامرك الصوتية العربية أو الإنجليزية إلى نص عبر خدمة التعرّف على الكلام في الجهاز.",
+                    "Used to turn your spoken Arabic or English command into text with the on-device speech recognition service."
+                ),
+                steps = tr(
+                    "عند الضغط على الزر اختر «أثناء استخدام التطبيق» ثم «السماح».",
+                    "Tap the button, choose “While using the app”, then “Allow”."
+                ),
                 done = micGranted,
-                buttonText = if (micGranted) "الإذن ممنوح" else "منح إذن الميكروفون",
+                buttonText = if (micGranted) tr("الإذن ممنوح", "Permission granted") else tr("منح إذن الميكروفون", "Grant microphone permission"),
                 onAction = { micPermission.launch(Manifest.permission.RECORD_AUDIO) }
             )
 
             GuideCard(
                 index = "3",
-                title = "إيقاف تحسين البطارية",
-                status = if (batteryOk) "التحسين متجاهَل" else "التحسين مفعّل",
+                title = tr("إيقاف تحسين البطارية", "Battery optimization"),
+                status = if (batteryOk) tr("التحسين متجاهَل", "Optimization ignored") else tr("التحسين مفعّل", "Optimization on"),
                 statusOk = batteryOk,
-                description = "يمنع النظام من إيقاف خدمة التحكم بالهاتف أثناء عدم استخدام الشاشة.",
-                steps = "اضغط على الزر ثم اختر «السماح» في نافذة النظام. على MIUI يمكنك أيضاً اختيار «بدون قيود» من معلومات التطبيق ← توفير البطارية.",
+                description = tr(
+                    "يمنع النظام من إيقاف خدمة التحكم بالهاتف أثناء عدم استخدام الشاشة.",
+                    "Stops the system from closing the phone-control service while the screen is off."
+                ),
+                steps = tr(
+                    "اضغط على الزر ثم اختر «السماح» في نافذة النظام. على MIUI يمكنك أيضاً اختيار «بدون قيود» من معلومات التطبيق ← توفير البطارية.",
+                    "Tap the button, then choose “Allow” in the system window. On MIUI you can also choose “No restrictions” in App info → Battery saver."
+                ),
                 done = batteryOk,
-                buttonText = if (batteryOk) "تحسين البطارية متجاهَل" else "إيقاف تحسين البطارية",
+                buttonText = if (batteryOk) tr("تحسين البطارية متجاهَل", "Battery optimization ignored") else tr("إيقاف تحسين البطارية", "Turn off battery optimization"),
                 onAction = { DeviceControls.requestIgnoreBatteryOptimization(context) }
             )
 
             GuideCard(
                 index = "4",
-                title = "التشغيل التلقائي (Autostart)",
-                status = "خطوة يدوية على MIUI",
+                title = tr("التشغيل التلقائي (Autostart)", "Autostart"),
+                status = tr("خطوة يدوية على MIUI", "Manual step on MIUI"),
                 statusOk = false,
-                description = "يسمح للمساعد بالعمل بعد إعادة تشغيل الهاتف. هذه القائمة خاصة بكل شركة ولا يمكن قراءة حالتها تلقائياً.",
-                steps = "اضغط على الزر، ثم ابحث عن «المساعد الصوتي» في القائمة وفعّل المفتاح. إن لم تُفتح القائمة، افتح معلومات التطبيق وفعّل «التشغيل التلقائي» يدوياً.",
+                description = tr(
+                    "يسمح للمساعد بالعمل بعد إعادة تشغيل الهاتف. هذه القائمة خاصة بكل شركة ولا يمكن قراءة حالتها تلقائياً.",
+                    "Lets the assistant work after the phone restarts. This list is different on each brand and its state cannot be read automatically."
+                ),
+                steps = tr(
+                    "اضغط على الزر، ثم ابحث عن «المساعد الصوتي» في القائمة وفعّل المفتاح. إن لم تُفتح القائمة، افتح معلومات التطبيق وفعّل «التشغيل التلقائي» يدوياً.",
+                    "Tap the button, find “Voice Assistant” in the list, then turn the switch on. If the list does not open, open App info and turn on “Autostart” by hand."
+                ),
                 done = false,
-                buttonText = "فتح إعدادات التشغيل التلقائي",
+                buttonText = tr("فتح إعدادات التشغيل التلقائي", "Open autostart settings"),
                 onAction = { DeviceControls.openAutostartSettings(context) }
             )
 
-            SectionCard(title = "لماذا نحتاج هذه الصلاحيات؟") {
+            SectionCard(title = tr("لماذا نحتاج هذه الصلاحيات؟", "Why do we need these permissions?")) {
                 Text(
-                    text = "• إمكانية الوصول: لقراءة الشاشة وتنفيذ النقر والكتابة والتمرير فقط عند طلبك.\n" +
-                        "• الميكروفون: لسماع أمرك الصوتي فقط.\n" +
-                        "• الكاميرا: فقط أثناء فتح شاشة الكاميرا المباشرة.\n" +
-                        "• الإنترنت: للاتصال بمزوّد الذكاء الاصطناعي الذي تختاره.\n" +
-                        "• لا نقرأ كلمات المرور ولا شاشات البنوك، ولا نرسل محتوى الشاشة إلا لمزوّد الذكاء الاصطناعي المضبوط في الإعدادات.",
+                    text = tr(
+                        "• إمكانية الوصول: لقراءة الشاشة وتنفيذ النقر والكتابة والتمرير فقط عند طلبك.\n" +
+                            "• الميكروفون: لسماع أمرك الصوتي فقط.\n" +
+                            "• الكاميرا: فقط أثناء فتح شاشة الكاميرا المباشرة.\n" +
+                            "• الإنترنت: للاتصال بمزوّد الذكاء الاصطناعي الذي تختاره.\n" +
+                            "• لا نقرأ كلمات المرور ولا شاشات البنوك، ولا نرسل محتوى الشاشة إلا لمزوّد الذكاء الاصطناعي المضبوط في الإعدادات.",
+                        "• Accessibility: to read the screen and tap, type and scroll only when you ask.\n" +
+                            "• Microphone: to hear your spoken command only.\n" +
+                            "• Camera: only while the live camera screen is open.\n" +
+                            "• Internet: to connect to the AI provider you choose.\n" +
+                            "• We never read passwords or banking screens, and screen content is sent only to the AI provider set in Settings."
+                    ),
                     color = TextDim,
                     style = MaterialTheme.typography.bodySmall,
                     lineHeight = 22.sp

@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.malek.voiceagent.R
 import com.malek.voiceagent.agent.AgentEngine
 import com.malek.voiceagent.ai.ImagePart
+import com.malek.voiceagent.core.Loc
 import com.malek.voiceagent.ui.theme.Border
 import com.malek.voiceagent.ui.theme.DangerRed
 import com.malek.voiceagent.ui.theme.PrimaryDark
@@ -138,7 +139,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                 cameraReady = true
                 cameraError = null
             } catch (e: Exception) {
-                cameraError = "تعذر تشغيل الكاميرا: ${e.message ?: "خطأ غير معروف"}"
+                cameraError = Loc.t("تعذر تشغيل الكاميرا: ${e.message ?: "خطأ غير معروف"}", "Could not start the camera: ${e.message ?: "unknown error"}")
             }
         }
         future?.addListener(listener, ContextCompat.getMainExecutor(context))
@@ -159,17 +160,17 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
         if (!live) return@LaunchedEffect
         while (isActive) {
             if (cameraReady && !engine.busy.value) {
-                captureStatus = "جارٍ التقاط صورة..."
+                captureStatus = Loc.t("جارٍ التقاط صورة...", "Taking a picture…")
                 val part = captureFrame(context, imageCapture)
                 captureStatus = ""
                 if (part != null) {
                     engine.analyzeImage(
                         image = part,
-                        question = currentQuestion.ifBlank { AgentEngine.DEFAULT_VISION_QUESTION },
-                        label = "الكاميرا المباشرة"
+                        question = currentQuestion.ifBlank { AgentEngine.defaultVisionQuestion() },
+                        label = Loc.t("الكاميرا المباشرة", "Live camera")
                     )
                 } else {
-                    captureStatus = "تعذر التقاط صورة من الكاميرا."
+                    captureStatus = Loc.t("تعذر التقاط صورة من الكاميرا.", "Could not take a picture from the camera.")
                 }
             }
             delay(LIVE_INTERVAL_MS)
@@ -180,17 +181,17 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
     fun captureOnce() {
         if (engine.busy.value) return
         scope.launch {
-            captureStatus = "جارٍ التقاط صورة..."
+            captureStatus = Loc.t("جارٍ التقاط صورة...", "Taking a picture…")
             val part = captureFrame(context, imageCapture)
             captureStatus = ""
             if (part != null) {
                 engine.analyzeImage(
                     image = part,
-                    question = question.ifBlank { AgentEngine.DEFAULT_VISION_QUESTION },
-                    label = "الكاميرا"
+                    question = question.ifBlank { AgentEngine.defaultVisionQuestion() },
+                    label = Loc.t("الكاميرا", "Camera")
                 )
             } else {
-                captureStatus = "تعذر التقاط صورة من الكاميرا."
+                captureStatus = Loc.t("تعذر التقاط صورة من الكاميرا.", "Could not take a picture from the camera.")
             }
         }
     }
@@ -218,7 +219,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "نحتاج إذن الكاميرا لرؤية ما أمامك ووصفه لك صوتياً.",
+                    text = tr("نحتاج إذن الكاميرا لرؤية ما أمامك ووصفه لك صوتياً.", "We need camera permission to see what is in front of you and describe it by voice."),
                     color = TextMain,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge
@@ -229,7 +230,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryGreen, contentColor = PrimaryDark)
                 ) {
-                    Text("منح إذن الكاميرا", fontWeight = FontWeight.Bold)
+                    Text(tr("منح إذن الكاميرا", "Grant camera permission"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -245,19 +246,20 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "الكاميرا المباشرة",
+                    text = tr("الكاميرا المباشرة", "Live camera"),
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = if (live) "الرؤية المباشرة مفعّلة — يصف لك ما يراه" else "التقط صورة واسأل، أو فعّل الرؤية المباشرة",
+                    text = if (live) tr("الرؤية المباشرة مفعّلة — يصف لك ما يراه", "Live vision is on — it describes what it sees")
+                    else tr("التقط صورة واسأل، أو فعّل الرؤية المباشرة", "Take a photo and ask, or turn on live vision"),
                     color = TextDim,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+                Icon(Icons.Default.Close, contentDescription = tr("إغلاق", "Close"), tint = Color.White)
             }
         }
 
@@ -287,7 +289,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                 captureStatus.isNotBlank() -> captureStatus
                 cameraError != null -> cameraError.orEmpty()
                 lastError != null -> lastError.orEmpty()
-                busy -> "جارٍ العمل..."
+                busy -> tr("جارٍ العمل...", "Working…")
                 else -> ""
             }
             if (statusText.isNotBlank()) {
@@ -305,7 +307,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
                     Text(
-                        text = "اسأل عن الصورة... مثال: ما هذا؟ أو اقرأ النص",
+                        text = tr("اسأل عن الصورة... مثال: ما هذا؟ أو اقرأ النص", "Ask about the image… e.g. What is this? Or read the text"),
                         color = TextDim,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -340,7 +342,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("التقاط وسؤال", fontWeight = FontWeight.Bold)
+                    Text(tr("التقاط وسؤال", "Capture and ask"), fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = { live = !live },
@@ -353,7 +355,7 @@ fun LiveCameraScreen(engine: AgentEngine, onClose: () -> Unit) {
                     )
                 ) {
                     Text(
-                        text = if (live) "إيقاف الرؤية المباشرة" else "تشغيل الرؤية المباشرة",
+                        text = if (live) tr("إيقاف الرؤية المباشرة", "Stop live vision") else tr("تشغيل الرؤية المباشرة", "Start live vision"),
                         fontWeight = FontWeight.Bold
                     )
                 }
