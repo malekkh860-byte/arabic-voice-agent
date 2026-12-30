@@ -11,7 +11,7 @@ enum class ProviderKind {
 
     fun label(): String = when (this) {
         GEMINI -> "Google Gemini"
-        OPENAI -> Loc.t("OpenAI متوافق", "OpenAI compatible")
+        OPENAI -> Loc.t("OpenAI متوافق", "OpenAI-compatible")
     }
 }
 

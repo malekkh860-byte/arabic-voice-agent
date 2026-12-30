@@ -15,11 +15,16 @@ object ImageUtils {
     fun toImagePart(bitmap: Bitmap, maxDim: Int = 1024, quality: Int = 72): ImagePart {
         val scaled = scaleDown(bitmap, maxDim)
         val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-        return ImagePart(
-            base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP),
-            mimeType = "image/jpeg"
-        )
+        try {
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            return ImagePart(
+                base64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP),
+                mimeType = "image/jpeg"
+            )
+        } finally {
+            // Recycle the scaled copy we created; never recycle the caller's bitmap.
+            if (scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
+        }
     }
 
     /** Decodes an image picked from the gallery or a file manager. Returns null on failure. */
@@ -34,7 +39,11 @@ object ImageUtils {
                 inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDim)
             }
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-            toImagePart(bitmap, maxDim)
+            try {
+                return toImagePart(bitmap, maxDim)
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
         } catch (e: Exception) {
             null
         }
@@ -50,7 +59,12 @@ object ImageUtils {
             } else {
                 bitmap
             }
-            toImagePart(rotated, maxDim, quality)
+            try {
+                return toImagePart(rotated, maxDim, quality)
+            } finally {
+                if (rotated !== bitmap && !rotated.isRecycled) rotated.recycle()
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
         } catch (e: Exception) {
             null
         }
