@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">المساعد الصوتي</string>
+    <string name="app_name">المساعد الصوتي — Arabic Voice Agent</string>
     <string name="acc_label">المساعد الصوتي — التحكم بالهاتف</string>
     <string name="acc_desc">تقرأ هذه الخدمة محتوى الشاشة وتنفّذ النقر والكتابة والتمرير والرجوع عند طلبك الصوتي. لا تقرأ كلمات المرور ولا شاشات البنوك، وتطلب موافقتك قبل أي عملية حساسة.</string>
     <string name="attribution">Made by Malek khallouf</string>
